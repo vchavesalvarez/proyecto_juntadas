@@ -16,6 +16,8 @@ def calendario_view(request):
         exito, mensaje = crear_evento(
             id_usuario=id_usuario,
             titulo=request.POST.get('titulo', ''),
+            descripcion=request.POST.get('descripcion', ''),
+            tipo=request.POST.get('tipo', ''),
             es_recurrente=request.POST.get('es_recurrente', '1'),
             dia_semana=request.POST.get('dia_semana', ''),
             fecha_especifica=request.POST.get('fecha_especifica', ''),
@@ -50,6 +52,8 @@ def editar_evento_view(request, id_evento):
             id_evento=id_evento,
             id_usuario=id_usuario,
             titulo=request.POST.get('titulo', ''),
+            descripcion=request.POST.get('descripcion', ''),
+            tipo=request.POST.get('tipo', ''),
             es_recurrente=request.POST.get('es_recurrente', '1'),
             dia_semana=request.POST.get('dia_semana', ''),
             fecha_especifica=request.POST.get('fecha_especifica', ''),
@@ -64,6 +68,7 @@ def editar_evento_view(request, id_evento):
         })
 
     return render(request, 'app_calendario/editar_evento.html', {'evento': evento})
+
 
 
 def eliminar_evento_view(request, id_evento):

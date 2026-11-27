@@ -19,7 +19,22 @@
             <input type="text" name="titulo" class="form-control" value="{{ evento.titulo }}" required>
         </div>
         <div class="mb-3">
-            <label class="form-label">Tipo</label>
+            <label class="form-label">Categoría</label>
+            <select name="tipo" class="form-select">
+                <option value="" {% if not evento.tipo %}selected{% endif %}>-- Opcional --</option>
+                <option value="Cursada" {% if evento.tipo == "Cursada" %}selected{% endif %}>Cursada</option>
+                <option value="Trabajo" {% if evento.tipo == "Trabajo" %}selected{% endif %}>Trabajo</option>
+                <option value="Deporte" {% if evento.tipo == "Deporte" %}selected{% endif %}>Deporte</option>
+                <option value="Personal" {% if evento.tipo == "Personal" %}selected{% endif %}>Personal</option>
+                <option value="Otro" {% if evento.tipo == "Otro" %}selected{% endif %}>Otro</option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Descripción (opcional)</label>
+            <input type="text" name="descripcion" class="form-control" value="{{ evento.descripcion }}">
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Frecuencia</label>
             <select name="es_recurrente" class="form-select">
                 <option value="1" {% if evento.es_recurrente == 1 %}selected{% endif %}>Fijo semanal</option>
                 <option value="0" {% if evento.es_recurrente == 0 %}selected{% endif %}>Puntual</option>

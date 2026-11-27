@@ -63,6 +63,21 @@
                     <label class="form-label">Hora Fin</label>
                     <input type="time" name="hora_fin" class="form-control" required>
                 </div>
+                <div class="col-md-3">
+                    <label class="form-label">Categoría</label>
+                    <select name="tipo" class="form-select">
+                        <option value="">-- Opcional --</option>
+                        <option value="Cursada">Cursada</option>
+                        <option value="Trabajo">Trabajo</option>
+                        <option value="Deporte">Deporte</option>
+                        <option value="Personal">Personal</option>
+                        <option value="Otro">Otro</option>
+                    </select>
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label">Descripción (opcional)</label>
+                    <input type="text" name="descripcion" class="form-control" placeholder="Ej: Aula 105 / Reunión virtual">
+                </div>
                 <div class="col-md-6 d-flex align-items-end">
                     <button type="submit" class="btn btn-primary w-100">Guardar Evento</button>
                 </div>
@@ -76,7 +91,9 @@
         <thead>
             <tr>
                 <th>Título</th>
-                <th>Tipo</th>
+                <th>Categoría</th>
+                <th>Descripción</th>
+                <th>Frecuencia</th>
                 <th>Día / Fecha</th>
                 <th>Horario</th>
                 <th>Acciones</th>
@@ -86,10 +103,12 @@
             {% for e in eventos %}
             <tr>
                 <td>{{ e.titulo }}</td>
+                <td>{{ e.tipo|default:"-" }}</td>
+                <td>{{ e.descripcion|default:"-" }}</td>
                 <td>{% if e.es_recurrente == 1 %}Semanal{% else %}Puntual{% endif %}</td>
                 <td>
                     {% if e.es_recurrente == 1 %}
-                        Día {{ e.dia_semana }}
+                        {{ e.nombre_dia }}
                     {% else %}
                         {{ e.fecha_especifica }}
                     {% endif %}
@@ -105,7 +124,7 @@
             </tr>
             {% empty %}
             <tr>
-                <td colspan="5" class="text-center">Todavía no tenés eventos cargados.</td>
+                <td colspan="7" class="text-center">Todavía no tenés eventos cargados.</td>
             </tr>
             {% endfor %}
         </tbody>

@@ -10,9 +10,16 @@ def registro_view(request):
 
         exito, mensaje = registrar_usuario(nombre, email, password)
         if exito:
-            return render(request, 'app_calendario/login.html', {'mensaje_exito': mensaje})
+            return render(request, 'app_calendario/login.html', {
+                'mensaje_exito': mensaje, 
+                'email': email  # Ya le deja el email cargado para que entre directo
+                })
         else:
-            return render(request, 'app_calendario/registro.html', {'mensaje_error': mensaje})
+            return render(request, 'app_calendario/registro.html', {
+                'mensaje_error': mensaje,
+                'nombre': nombre,
+                'email': email
+                })
 
     return render(request, 'app_calendario/registro.html')
 
@@ -29,7 +36,10 @@ def login_view(request):
             request.session['usuario_nombre'] = usuario['nombre']
             return redirect('dashboard')
         else:
-            return render(request, 'app_calendario/login.html', {'mensaje_error': mensaje})
+            return render(request, 'app_calendario/login.html', {
+                'mensaje_error': mensaje,
+                'email': email
+                })
 
     return render(request, 'app_calendario/login.html')
 

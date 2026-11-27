@@ -14,7 +14,11 @@ def grupos_view(request):
     mensaje_error = None
 
     if request.method == 'POST':
-        exito, mensaje = crear_grupo(id_usuario, request.POST.get('nombre', ''), request.POST.get('descripcion', ''))
+        exito, mensaje = crear_grupo(
+            id_usuario,
+            request.POST.get('nombre', ''),
+            request.POST.get('descripcion', '')
+        )
         if exito:
             mensaje_exito = mensaje
         else:
@@ -45,7 +49,10 @@ def detalle_grupo_view(request, id_grupo):
             )
         elif accion == 'editar_nombre':
             exito, mensaje = modificar_grupo(
-                id_grupo, id_usuario, request.POST.get('nombre', ''), request.POST.get('descripcion', '')
+                id_grupo,
+                id_usuario,
+                request.POST.get('nombre', ''),
+                request.POST.get('descripcion', '')
             )
         else:
             exito, mensaje = False, "Acción no válida."

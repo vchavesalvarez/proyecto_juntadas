@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ grupo.nombre }} - Proyecto Juntadas</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="container mt-4" style="max-width: 800px;">
+    <div class="d-flex justify-content-between align-items-center mb-1">
+        <h2>Grupo: {{ grupo.nombre }}</h2>
+        <a href="{% url 'grupos' %}" class="btn btn-outline-secondary btn-sm">Volver a Mis Grupos</a>
+    </div>
+    {% if grupo.descripcion %}<p class="text-muted mb-3">{{ grupo.descripcion }}</p>{% endif %}
+
+    {% if mensaje_exito %}<div class="alert alert-success">{{ mensaje_exito }}</div>{% endif %}
+    {% if mensaje_error %}<div class="alert alert-danger">{{ mensaje_error }}</div>{% endif %}
+
+    {% if grupo.es_creador %}
+    <div class="card mb-4">
+        <div class="card-header fw-bold">Administrar Grupo (Solo Creador)</div>
+        <div class="card-body">
+            <form method="POST" class="row g-2 mb-3">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="editar_nombre">
+                <div class="col-md-4">
+                    <input type="text" name="nombre" class="form-control" value="{{ grupo.nombre }}" required>
+                </div>
+                <div class="col-md-5">
+                    <input type="text" name="descripcion" class="form-control" value="{{ grupo.descripcion }}" placeholder="Descripción (opcional)">
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-warning w-100">Guardar Cambios</button>
+                </div>
+            </form>
+
+            <form method="POST" class="row g-2">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="agregar_miembro">
+                <div class="col-md-9">
+                    <input type="email" name="email" class="form-control" placeholder="Email de usuario registrado (ej: companera@mail.com)" required>
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-success w-100">Agregar Miembro</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <h4>Integrantes ({{ grupo.miembros|length }})</h4>
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Nombre</th>
+                <th>Email</th>
+                <th>Rol</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for m in grupo.miembros %}
+            <tr>
+                <td>{{ m.nombre }}</td>
+                <td>{{ m.email }}</td>
+                <td>{% if m.es_creador %}<span class="badge bg-primary">Creador</span>{% else %}Miembro{% endif %}</td>
+                <td>
+                    {% if not m.es_creador and grupo.es_creador or m.id_usuario == id_usuario_actual and not m.es_creador %}
+                    <form method="POST" action="{% url 'quitar_miembro' grupo.id_grupo m.id_usuario %}" onsubmit="return confirm('¿Quitar de este grupo?');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                            {% if m.id_usuario == id_usuario_actual %}Abandonar{% else %}Quitar{% endif %}
+                        </button>
+                    </form>
+                    {% else %}
+                    -
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

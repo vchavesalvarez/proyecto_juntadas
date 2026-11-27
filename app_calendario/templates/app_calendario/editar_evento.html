@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Editar Evento - Proyecto Juntadas</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="container mt-4" style="max-width: 600px;">
+    <h2 class="mb-3">Editar Evento</h2>
+
+    {% if mensaje_error %}
+        <div class="alert alert-danger">{{ mensaje_error }}</div>
+    {% endif %}
+
+    <form method="POST" action="{% url 'editar_evento' evento.id_evento %}">
+        {% csrf_token %}
+        <div class="mb-3">
+            <label class="form-label">Título</label>
+            <input type="text" name="titulo" class="form-control" value="{{ evento.titulo }}" required>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Tipo</label>
+            <select name="es_recurrente" class="form-select">
+                <option value="1" {% if evento.es_recurrente == 1 %}selected{% endif %}>Fijo semanal</option>
+                <option value="0" {% if evento.es_recurrente == 0 %}selected{% endif %}>Puntual</option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Día de la semana (1=Lun ... 7=Dom)</label>
+            <input type="number" name="dia_semana" min="1" max="7" class="form-control" value="{{ evento.dia_semana|default:'' }}">
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Fecha específica (si es puntual)</label>
+            <input type="date" name="fecha_especifica" class="form-control" value="{{ evento.fecha_especifica }}">
+        </div>
+        <div class="row mb-3">
+            <div class="col">
+                <label class="form-label">Hora Inicio</label>
+                <input type="time" name="hora_inicio" class="form-control" value="{{ evento.hora_inicio }}" required>
+            </div>
+            <div class="col">
+                <label class="form-label">Hora Fin</label>
+                <input type="time" name="hora_fin" class="form-control" value="{{ evento.hora_fin }}" required>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-success">Guardar Cambios</button>
+        <a href="{% url 'calendario' %}" class="btn btn-secondary">Cancelar</a>
+    </form>
+</body>
+</html>

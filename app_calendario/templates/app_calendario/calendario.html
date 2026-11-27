@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Mi Calendario - Proyecto Juntadas</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Calendario de {{ nombre_usuario }}</h2>
+        <div>
+            <a href="{% url 'dashboard' %}" class="btn btn-secondary">Volver al Dashboard</a>
+            <a href="{% url 'logout' %}" class="btn btn-outline-danger">Cerrar Sesión</a>
+        </div>
+    </div>
+
+    {% if mensaje_exito %}
+        <div class="alert alert-success">{{ mensaje_exito }}</div>
+    {% endif %}
+    {% if mensaje_error %}
+        <div class="alert alert-danger">{{ mensaje_error }}</div>
+    {% endif %}
+
+    <!-- Formulario de Alta -->
+    <div class="card mb-4">
+        <div class="card-header">Nuevo Evento</div>
+        <div class="card-body">
+            <form method="POST" action="{% url 'calendario' %}" class="row g-3">
+                {% csrf_token %}
+                <div class="col-md-4">
+                    <label class="form-label">Título</label>
+                    <input type="text" name="titulo" class="form-control" placeholder="Ej: Cursada / Gimnasio" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Tipo</label>
+                    <select name="es_recurrente" class="form-select">
+                        <option value="1">Fijo semanal</option>
+                        <option value="0">Puntual</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Día (si es semanal)</label>
+                    <select name="dia_semana" class="form-select">
+                        <option value="">-- Elegir día --</option>
+                        <option value="1">Lunes</option>
+                        <option value="2">Martes</option>
+                        <option value="3">Miércoles</option>
+                        <option value="4">Jueves</option>
+                        <option value="5">Viernes</option>
+                        <option value="6">Sábado</option>
+                        <option value="7">Domingo</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Fecha (si es puntual)</label>
+                    <input type="date" name="fecha_especifica" class="form-control">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Hora Inicio</label>
+                    <input type="time" name="hora_inicio" class="form-control" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Hora Fin</label>
+                    <input type="time" name="hora_fin" class="form-control" required>
+                </div>
+                <div class="col-md-6 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">Guardar Evento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tabla de Consulta -->
+    <h4>Mis Compromisos Cargados</h4>
+    <table class="table table-striped table-bordered">
+        <thead>
+            <tr>
+                <th>Título</th>
+                <th>Tipo</th>
+                <th>Día / Fecha</th>
+                <th>Horario</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for e in eventos %}
+            <tr>
+                <td>{{ e.titulo }}</td>
+                <td>{% if e.es_recurrente == 1 %}Semanal{% else %}Puntual{% endif %}</td>
+                <td>
+                    {% if e.es_recurrente == 1 %}
+                        Día {{ e.dia_semana }}
+                    {% else %}
+                        {{ e.fecha_especifica }}
+                    {% endif %}
+                </td>
+                <td>{{ e.hora_inicio }} - {{ e.hora_fin }}</td>
+                <td class="d-flex gap-2">
+                    <a href="{% url 'editar_evento' e.id_evento %}" class="btn btn-sm btn-warning">Editar</a>
+                    <form method="POST" action="{% url 'eliminar_evento' e.id_evento %}" onsubmit="return confirm('¿Seguro que querés eliminar este evento?');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-danger">Eliminar</button>
+                    </form>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="5" class="text-center">Todavía no tenés eventos cargados.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

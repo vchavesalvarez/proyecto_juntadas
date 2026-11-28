@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Disponibilidad - {{ grupo.nombre }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="container mt-4" style="max-width: 900px;">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Horarios Libres: {{ grupo.nombre }}</h2>
+        <div class="d-flex gap-2">
+            <a href="{% url 'calendario' %}" class="btn btn-outline-primary btn-sm">Mi Calendario</a>
+            <a href="{% url 'detalle_grupo' grupo.id_grupo %}" class="btn btn-outline-secondary btn-sm">Volver al Grupo</a>
+        </div>
+    </div>
+
+    {% if mensaje_exito %}<div class="alert alert-success">{{ mensaje_exito }}</div>{% endif %}
+    {% if mensaje_error %}<div class="alert alert-danger">{{ mensaje_error }}</div>{% endif %}
+
+    <div class="card mb-4">
+        <div class="card-header fw-bold">1. Filtrar Rango de Búsqueda</div>
+        <div class="card-body">
+            <form method="POST" class="row g-3 align-items-end">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="calcular">
+                <div class="col-md-3">
+                    <label class="form-label">Desde fecha</label>
+                    <input type="date" name="fecha_desde" class="form-control" value="{{ fecha_desde }}" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Hasta fecha</label>
+                    <input type="date" name="fecha_hasta" class="form-control" value="{{ fecha_hasta }}" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Desde hora</label>
+                    <input type="time" name="hora_min" class="form-control" value="{{ hora_min }}" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Hasta hora</label>
+                    <input type="time" name="hora_max" class="form-control" value="{{ hora_max }}" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Mín. minutos</label>
+                    <input type="number" name="duracion_min" min="0" step="15" class="form-control" value="{{ duracion_min }}">
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-success">Calcular Horarios Coincidentes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if resultados %}
+    <table class="table table-bordered mb-4">
+        <thead class="table-light">
+            <tr>
+                <th style="width: 22%;">Día y Fecha</th>
+                <th>Franjas Horarias en las que TODOS están libres</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for dia in resultados %}
+            <tr>
+                <td><strong>{{ dia.dia_semana }}</strong><br><span class="text-muted">{{ dia.fecha }}</span></td>
+                <td>
+                    {% for f in dia.franjas_libres %}
+                        <button type="button"
+                                class="btn btn-sm btn-success me-2 mb-1"
+                                onclick="completarJuntada('{{ dia.fecha_iso }}', '{{ f.inicio }}', '{{ f.fin }}')">
+                            {{ f.inicio }} a {{ f.fin }} ({{ f.duracion_min }} min) — Elegir
+                        </button>
+                    {% empty %}
+                        <span class="text-danger">Sin horarios coincidentes disponibles este día.</span>
+                    {% endfor %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    <div class="card mb-5">
+        <div class="card-header fw-bold">2. Agendar Juntada para Todos los Miembros</div>
+        <div class="card-body">
+            <form method="POST" class="row g-3 align-items-end">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="agendar">
+                <div class="col-md-4">
+                    <label class="form-label">Título del evento</label>
+                    <input type="text" name="titulo" class="form-control" placeholder="Ej: Reunión avance TP" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Tipo</label>
+                    <select name="tipo" class="form-select">
+                        <option value="Reunión">Reunión</option>
+                        <option value="Estudio">Estudio</option>
+                        <option value="Trabajo">Trabajo</option>
+                        <option value="Personal">Personal</option>
+                        <option value="Otro">Otro</option>
+                    </select>
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label">Descripción (opcional)</label>
+                    <input type="text" name="descripcion" class="form-control" placeholder="Ej: Link de Meet o aula">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Fecha</label>
+                    <input type="date" id="fecha_evento" name="fecha_evento" class="form-control" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Hora inicio</label>
+                    <input type="time" id="hora_inicio" name="hora_inicio" class="form-control" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Hora fin</label>
+                    <input type="time" id="hora_fin" name="hora_fin" class="form-control" required>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">Crear</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function completarJuntada(fechaIso, inicio, fin) {
+            document.getElementById('fecha_evento').value = fechaIso;
+            document.getElementById('hora_inicio').value = inicio;
+            document.getElementById('hora_fin').value = fin;
+        }
+    </script>
+</body>
+</html>

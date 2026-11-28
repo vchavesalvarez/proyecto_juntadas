@@ -8,6 +8,7 @@
 <body class="container mt-4" style="max-width: 800px;">
     <div class="d-flex justify-content-between align-items-center mb-1">
         <h2>Grupo: {{ grupo.nombre }}</h2>
+        <a href="{% url 'disponibilidad_grupo' grupo.id_grupo %}" class="btn btn-primary btn-sm">Buscar Horarios Libres</a>
         <a href="{% url 'grupos' %}" class="btn btn-outline-secondary btn-sm">Volver a Mis Grupos</a>
     </div>
     {% if grupo.descripcion %}<p class="text-muted mb-3">{{ grupo.descripcion }}</p>{% endif %}
@@ -74,6 +75,55 @@
                     {% else %}
                     -
                     {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <h4 class="mt-4">Juntadas Agendadas del Grupo ({{ eventos_grupo|length }})</h4>
+    <table class="table table-striped table-bordered mb-5 align-middle">
+        <thead class="table-light">
+            <tr>
+                <th>Título</th>
+                <th>Tipo</th>
+                <th>Descripción</th>
+                <th>Fecha y Horario</th>
+                <th>Asistencia</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for ev in eventos_grupo %}
+            <tr>
+                <td><strong>{{ ev.titulo }}</strong></td>
+                <td><span class="badge bg-secondary">{{ ev.tipo }}</span></td>
+                <td>{{ ev.descripcion }}</td>
+                <td>
+                    {{ ev.fecha|date:"d/m/Y" }}<br>
+                    <small class="text-muted">{{ ev.hora_inicio|time:"H:i" }} a {{ ev.hora_fin|time:"H:i" }}</small>
+                </td>
+                <td>
+                    <div class="mb-1">
+                        <small class="text-muted fw-bold">En agenda:</small>
+                        {% for nombre in ev.confirmados %}
+                            <span class="badge bg-success">{{ nombre }}</span>
+                        {% empty %}
+                            <span class="text-muted small">Ninguno</span>
+                        {% endfor %}
+                    </div>
+                    {% if ev.eliminaron %}
+                    <div>
+                        <small class="text-muted fw-bold">Eliminaron:</small>
+                        {% for nombre in ev.eliminaron %}
+                            <span class="badge bg-danger">{{ nombre }}</span>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="5" class="text-center text-muted">
+                    Todavía no hay juntadas agendadas para este grupo. Podés crear una desde <strong>Buscar Horarios Libres</strong>.
                 </td>
             </tr>
             {% endfor %}

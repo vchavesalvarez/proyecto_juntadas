@@ -1,1 +1,0 @@
-# Este tipo de archivos son una marca que usa Python para saber que no es una carpeta común, sino un módulo desde donde importar código.

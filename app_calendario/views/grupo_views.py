@@ -1,9 +1,12 @@
 from django.shortcuts import render, redirect
 from app_calendario.services.grupo_service import (
     listar_grupos_usuario, crear_grupo, obtener_detalle_grupo,
-    modificar_grupo, eliminar_grupo, agregar_miembro_por_email, quitar_miembro, listar_eventos_grupo
+    modificar_grupo, eliminar_grupo, agregar_miembro_por_email, quitar_miembro,
+    listar_eventos_grupo, modificar_evento_grupal, eliminar_evento_grupal,
+    unirse_evento_grupal
 )
 from app_calendario.services.disponibilidad_service import calcular_disponibilidad_grupo, crear_evento_grupal
+
 
 def grupos_view(request):
     if 'usuario_id' not in request.session:
@@ -54,6 +57,45 @@ def detalle_grupo_view(request, id_grupo):
                 request.POST.get('nombre', ''),
                 request.POST.get('descripcion', '')
             )
+        elif accion == 'editar_evento_grupal':
+            exito, mensaje = modificar_evento_grupal(
+                id_grupo, id_usuario,
+                request.POST.get('titulo_orig', ''),
+                request.POST.get('fecha_orig', ''),
+                request.POST.get('dia_orig', ''),
+                request.POST.get('h_ini_orig', ''),
+                request.POST.get('h_fin_orig', ''),
+                request.POST.get('nuevo_titulo', ''),
+                request.POST.get('nueva_desc', ''),
+                request.POST.get('nuevo_tipo', 'Reunión'),
+                request.POST.get('nueva_fecha', ''),
+                request.POST.get('nuevo_dia', ''),
+                request.POST.get('nueva_h_ini', ''),
+                request.POST.get('nueva_h_fin', ''),
+                request.POST.get('es_recurrente', '0'),
+            )
+        elif accion == 'eliminar_evento_grupal':
+            exito, mensaje = eliminar_evento_grupal(
+                id_grupo, id_usuario,
+                request.POST.get('titulo', ''),
+                request.POST.get('es_recurrente', '0'),
+                request.POST.get('fecha', ''),
+                request.POST.get('dia_semana', ''),
+                request.POST.get('h_ini', ''),
+                request.POST.get('h_fin', ''),
+            )
+        elif accion == 'unirse_evento_grupal':
+            exito, mensaje = unirse_evento_grupal(
+                id_grupo, id_usuario,
+                request.POST.get('titulo', ''),
+                request.POST.get('descripcion', ''),
+                request.POST.get('tipo', 'Reunión'),
+                request.POST.get('es_recurrente', '0'),
+                request.POST.get('fecha', ''),
+                request.POST.get('dia_semana', ''),
+                request.POST.get('h_ini', ''),
+                request.POST.get('h_fin', ''),
+            )
         else:
             exito, mensaje = False, "Acción no válida."
 
@@ -74,7 +116,8 @@ def detalle_grupo_view(request, id_grupo):
         'id_usuario_actual': id_usuario,
         'mensaje_exito': mensaje_exito,
         'mensaje_error': mensaje_error,
-})
+    })
+
 
 def quitar_miembro_view(request, id_grupo, id_usuario_miembro):
     if 'usuario_id' not in request.session:
@@ -92,6 +135,7 @@ def eliminar_grupo_view(request, id_grupo):
     if request.method == 'POST':
         eliminar_grupo(id_grupo, request.session['usuario_id'])
     return redirect('grupos')
+
 
 def disponibilidad_grupo_view(request, id_grupo):
     if 'usuario_id' not in request.session:
@@ -121,7 +165,9 @@ def disponibilidad_grupo_view(request, id_grupo):
                 request.POST.get('titulo', ''),
                 request.POST.get('descripcion', ''),
                 request.POST.get('tipo', 'Reunión'),
+                request.POST.get('es_recurrente', '0'),
                 request.POST.get('fecha_evento', ''),
+                request.POST.get('dia_semana', ''),
                 request.POST.get('hora_inicio', ''),
                 request.POST.get('hora_fin', ''),
             )

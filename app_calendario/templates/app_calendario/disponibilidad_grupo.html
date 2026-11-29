@@ -103,15 +103,38 @@
                     <label class="form-label">Descripción (opcional)</label>
                     <input type="text" name="descripcion" class="form-control" placeholder="Ej: Link de Meet o aula">
                 </div>
-                <div class="col-md-4">
+
+                <div class="col-md-3">
+                    <label class="form-label">Frecuencia</label>
+                    <select id="es_recurrente" name="es_recurrente" class="form-select" onchange="alternarFrecuencia()">
+                        <option value="0">Puntual (fecha única)</option>
+                        <option value="1">Recurrente (semanal)</option>
+                    </select>
+                </div>
+
+                <div class="col-md-3" id="grupo_fecha">
                     <label class="form-label">Fecha</label>
                     <input type="date" id="fecha_evento" name="fecha_evento" class="form-control" required>
                 </div>
-                <div class="col-md-3">
+
+                <div class="col-md-3 d-none" id="grupo_dia">
+                    <label class="form-label">Día de la semana</label>
+                    <select id="dia_semana" name="dia_semana" class="form-select">
+                        <option value="1">Lunes</option>
+                        <option value="2">Martes</option>
+                        <option value="3">Miércoles</option>
+                        <option value="4">Jueves</option>
+                        <option value="5">Viernes</option>
+                        <option value="6">Sábado</option>
+                        <option value="7">Domingo</option>
+                    </select>
+                </div>
+
+                <div class="col-md-2">
                     <label class="form-label">Hora inicio</label>
                     <input type="time" id="hora_inicio" name="hora_inicio" class="form-control" required>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <label class="form-label">Hora fin</label>
                     <input type="time" id="hora_fin" name="hora_fin" class="form-control" required>
                 </div>
@@ -123,10 +146,34 @@
     </div>
 
     <script>
+        function alternarFrecuencia() {
+            const esRec = document.getElementById('es_recurrente').value === '1';
+            const grupoFecha = document.getElementById('grupo_fecha');
+            const inputFecha = document.getElementById('fecha_evento');
+            const grupoDia = document.getElementById('grupo_dia');
+
+            if (esRec) {
+                grupoFecha.classList.add('d-none');
+                inputFecha.required = false;
+                grupoDia.classList.remove('d-none');
+            } else {
+                grupoFecha.classList.remove('d-none');
+                inputFecha.required = true;
+                grupoDia.classList.add('d-none');
+            }
+        }
+
         function completarJuntada(fechaIso, inicio, fin) {
             document.getElementById('fecha_evento').value = fechaIso;
             document.getElementById('hora_inicio').value = inicio;
             document.getElementById('hora_fin').value = fin;
+
+            // Calcular día ISO (1=Lunes ... 7=Domingo) a partir de YYYY-MM-DD
+            const partes = fechaIso.split('-');
+            const fechaObj = new Date(partes[0], partes[1] - 1, partes[2]);
+            let diaIso = fechaObj.getDay();
+            if (diaIso === 0) diaIso = 7;
+            document.getElementById('dia_semana').value = diaIso;
         }
     </script>
 </body>

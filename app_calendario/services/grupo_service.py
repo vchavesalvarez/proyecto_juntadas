@@ -1,4 +1,5 @@
 from django.db import connection, IntegrityError
+from datetime import datetime
 
 
 def listar_grupos_usuario(id_usuario):
@@ -190,9 +191,14 @@ def quitar_miembro(id_grupo, id_usuario_a_quitar, id_usuario_solicitante):
     
 def listar_eventos_grupo(id_grupo, id_usuario):
     """
-    Consulta los eventos agendados para este grupo e indica qué integrantes
-    conservan el evento en su calendario y quiénes lo eliminaron.
+    Consulta los eventos puntuales y recurrentes agendados para este grupo,
+    indicando qué integrantes los conservan y quiénes los eliminaron.
     """
+    dias_nombres = {
+        1: "Lunes", 2: "Martes", 3: "Miércoles",
+        4: "Jueves", 5: "Viernes", 6: "Sábado", 7: "Domingo",
+    }
+
     with connection.cursor() as cursor:
         cursor.execute(
             """
@@ -209,7 +215,6 @@ def listar_eventos_grupo(id_grupo, id_usuario):
 
         prefijo = f"[{fila[0]}] %"
 
-        # 1. Obtener miembros actuales del grupo
         cursor.execute(
             """
             SELECT u.id_usuario, u.nombre
@@ -226,37 +231,49 @@ def listar_eventos_grupo(id_grupo, id_usuario):
         if not ids_miembros:
             return []
 
-        # 2. Obtener todas las juntadas únicas creadas para este grupo
         placeholders = ", ".join(["%s"] * len(ids_miembros))
         sql_unicos = f"""
-            SELECT DISTINCT titulo, descripcion, tipo, fecha_especifica, hora_inicio, hora_fin
+            SELECT DISTINCT titulo, descripcion, tipo, es_recurrente, dia_semana, fecha_especifica, hora_inicio, hora_fin
             FROM eventos_calendario
             WHERE id_usuario IN ({placeholders})
-              AND es_recurrente = 0
               AND titulo LIKE %s
-            ORDER BY fecha_especifica ASC, hora_inicio ASC
+            ORDER BY es_recurrente DESC, dia_semana ASC, fecha_especifica ASC, hora_inicio ASC
         """
         cursor.execute(sql_unicos, ids_miembros + [prefijo])
         juntadas = cursor.fetchall()
 
-        # 3. Para cada juntada, verificar qué miembros la tienen y quiénes la eliminaron
         eventos = []
-        for titulo, desc, tipo, fecha, h_ini, h_fin in juntadas:
-            cursor.execute(
-                f"""
-                SELECT DISTINCT id_usuario
-                FROM eventos_calendario
-                WHERE id_usuario IN ({placeholders})
-                  AND es_recurrente = 0
-                  AND titulo = %s
-                  AND fecha_especifica = %s
-                  AND hora_inicio = %s
-                  AND hora_fin = %s
-                """,
-                ids_miembros + [titulo, fecha, h_ini, h_fin],
-            )
-            ids_confirmados = {r[0] for r in cursor.fetchall()}
+        for titulo, desc, tipo, es_rec, dia_sem, fecha, h_ini, h_fin in juntadas:
+            if es_rec == 1:
+                cursor.execute(
+                    f"""
+                    SELECT DISTINCT id_usuario
+                    FROM eventos_calendario
+                    WHERE id_usuario IN ({placeholders})
+                      AND es_recurrente = 1
+                      AND titulo = %s
+                      AND dia_semana = %s
+                      AND hora_inicio = %s
+                      AND hora_fin = %s
+                    """,
+                    ids_miembros + [titulo, dia_sem, h_ini, h_fin],
+                )
+            else:
+                cursor.execute(
+                    f"""
+                    SELECT DISTINCT id_usuario
+                    FROM eventos_calendario
+                    WHERE id_usuario IN ({placeholders})
+                      AND es_recurrente = 0
+                      AND titulo = %s
+                      AND fecha_especifica = %s
+                      AND hora_inicio = %s
+                      AND hora_fin = %s
+                    """,
+                    ids_miembros + [titulo, fecha, h_ini, h_fin],
+                )
 
+            ids_confirmados = {r[0] for r in cursor.fetchall()}
             confirmados = [nombre for uid, nombre in miembros if uid in ids_confirmados]
             eliminaron = [nombre for uid, nombre in miembros if uid not in ids_confirmados]
 
@@ -264,11 +281,281 @@ def listar_eventos_grupo(id_grupo, id_usuario):
                 'titulo': titulo,
                 'descripcion': desc or '-',
                 'tipo': tipo or '-',
+                'es_recurrente': es_rec,
+                'dia_semana': dia_sem,
+                'dia_nombre': dias_nombres.get(dia_sem, ''),
                 'fecha': fecha,
                 'hora_inicio': h_ini,
                 'hora_fin': h_fin,
                 'confirmados': confirmados,
                 'eliminaron': eliminaron,
+                'usuario_unido': id_usuario in ids_confirmados,
             })
 
     return eventos
+
+def modificar_evento_grupal(
+    id_grupo,
+    id_usuario_solicitante,
+    titulo_orig,
+    fecha_orig_str,
+    dia_orig_str,
+    h_ini_orig_str,
+    h_fin_orig_str,
+    nuevo_titulo,
+    nueva_desc,
+    nuevo_tipo,
+    nueva_fecha_str,
+    nuevo_dia_str,
+    nueva_h_ini_str,
+    nueva_h_fin_str,
+    es_recurrente_str,
+):
+    """Modifica una juntada grupal en el calendario de todos los miembros que aún la conservan."""
+    if not nuevo_titulo or not nuevo_titulo.strip():
+        return False, "El título no puede estar vacío."
+
+    es_rec = 1 if es_recurrente_str == "1" else 0
+
+    try:
+        h_ini_orig = datetime.strptime(h_ini_orig_str[:5], "%H:%M").time()
+        h_fin_orig = datetime.strptime(h_fin_orig_str[:5], "%H:%M").time()
+        nueva_h_ini = datetime.strptime(nueva_h_ini_str[:5], "%H:%M").time()
+        nueva_h_fin = datetime.strptime(nueva_h_fin_str[:5], "%H:%M").time()
+    except ValueError:
+        return False, "Formato de horario inválido."
+
+    if nueva_h_fin <= nueva_h_ini:
+        return False, "La hora de fin debe ser posterior a la de inicio."
+
+    desc_sql = nueva_desc.strip() if nueva_desc and nueva_desc.strip() else None
+    tipo_sql = nuevo_tipo.strip() if nuevo_tipo and nuevo_tipo.strip() else "Reunión"
+
+    with connection.cursor() as cursor:
+        # 1. Verificar que el solicitante sea el creador del grupo
+        cursor.execute(
+            "SELECT nombre_grupo, id_creador FROM grupos WHERE id_grupo = %s",
+            [id_grupo],
+        )
+        fila_grupo = cursor.fetchone()
+        if not fila_grupo or fila_grupo[1] != id_usuario_solicitante:
+            return False, "Solo el creador del grupo puede modificar eventos grupales."
+
+        nombre_grupo = fila_grupo[0]
+        prefijo = f"[{nombre_grupo}] "
+        titulo_final = nuevo_titulo.strip()
+        if not titulo_final.startswith(prefijo):
+            titulo_final = prefijo + titulo_final
+
+        cursor.execute("SELECT id_usuario FROM miembros_grupo WHERE id_grupo = %s", [id_grupo])
+        ids_miembros = [r[0] for r in cursor.fetchall()]
+        placeholders = ", ".join(["%s"] * len(ids_miembros))
+
+        if es_rec == 1:
+            dia_orig = int(dia_orig_str)
+            nuevo_dia = int(nuevo_dia_str)
+
+            # Validar que el nuevo horario no choque con OTROS eventos de los miembros
+            cursor.execute(
+                f"""
+                SELECT DISTINCT u.nombre
+                FROM eventos_calendario e
+                INNER JOIN usuarios u ON e.id_usuario = u.id_usuario
+                WHERE e.id_usuario IN ({placeholders})
+                  AND NOT (e.titulo = %s AND e.es_recurrente = 1 AND e.dia_semana = %s AND e.hora_inicio = %s AND e.hora_fin = %s)
+                  AND ((e.es_recurrente = 1 AND e.dia_semana = %s) OR (e.es_recurrente = 0 AND WEEKDAY(e.fecha_especifica) + 1 = %s))
+                  AND e.hora_inicio < %s AND e.hora_fin > %s
+                """,
+                ids_miembros + [titulo_orig, dia_orig, h_ini_orig, h_fin_orig, nuevo_dia, nuevo_dia, nueva_h_fin, nueva_h_ini],
+            )
+            ocupados = [r[0] for r in cursor.fetchall()]
+            if ocupados:
+                return False, f"Conflicto horario: {', '.join(ocupados)} ya tiene(n) compromisos en ese horario."
+
+            cursor.execute(
+                f"""
+                UPDATE eventos_calendario
+                SET titulo = %s, descripcion = %s, tipo = %s, dia_semana = %s, hora_inicio = %s, hora_fin = %s
+                WHERE id_usuario IN ({placeholders})
+                  AND es_recurrente = 1 AND titulo = %s AND dia_semana = %s AND hora_inicio = %s AND hora_fin = %s
+                """,
+                [titulo_final, desc_sql, tipo_sql, nuevo_dia, nueva_h_ini, nueva_h_fin]
+                + ids_miembros
+                + [titulo_orig, dia_orig, h_ini_orig, h_fin_orig],
+            )
+        else:
+            fecha_orig = datetime.strptime(fecha_orig_str, "%Y-%m-%d").date()
+            nueva_fecha = datetime.strptime(nueva_fecha_str, "%Y-%m-%d").date()
+            nuevo_dia_iso = nueva_fecha.isoweekday()
+
+            cursor.execute(
+                f"""
+                SELECT DISTINCT u.nombre
+                FROM eventos_calendario e
+                INNER JOIN usuarios u ON e.id_usuario = u.id_usuario
+                WHERE e.id_usuario IN ({placeholders})
+                  AND NOT (e.titulo = %s AND e.es_recurrente = 0 AND e.fecha_especifica = %s AND e.hora_inicio = %s AND e.hora_fin = %s)
+                  AND ((e.es_recurrente = 1 AND e.dia_semana = %s) OR (e.es_recurrente = 0 AND e.fecha_especifica = %s))
+                  AND e.hora_inicio < %s AND e.hora_fin > %s
+                """,
+                ids_miembros + [titulo_orig, fecha_orig, h_ini_orig, h_fin_orig, nuevo_dia_iso, nueva_fecha, nueva_h_fin, nueva_h_ini],
+            )
+            ocupados = [r[0] for r in cursor.fetchall()]
+            if ocupados:
+                return False, f"Conflicto horario: {', '.join(ocupados)} ya tiene(n) compromisos en ese horario."
+
+            cursor.execute(
+                f"""
+                UPDATE eventos_calendario
+                SET titulo = %s, descripcion = %s, tipo = %s, fecha_especifica = %s, hora_inicio = %s, hora_fin = %s
+                WHERE id_usuario IN ({placeholders})
+                  AND es_recurrente = 0 AND titulo = %s AND fecha_especifica = %s AND hora_inicio = %s AND hora_fin = %s
+                """,
+                [titulo_final, desc_sql, tipo_sql, nueva_fecha, nueva_h_ini, nueva_h_fin]
+                + ids_miembros
+                + [titulo_orig, fecha_orig, h_ini_orig, h_fin_orig],
+            )
+
+    return True, "Evento grupal actualizado para todos los integrantes."
+
+
+def eliminar_evento_grupal(id_grupo, id_usuario_solicitante, titulo, es_recurrente_str, fecha_str, dia_str, h_ini_str, h_fin_str):
+    """Elimina una juntada grupal de todos los calendarios de los miembros (solo creador)."""
+    es_rec = 1 if es_recurrente_str == "1" else 0
+    h_ini = datetime.strptime(h_ini_str[:5], "%H:%M").time()
+    h_fin = datetime.strptime(h_fin_str[:5], "%H:%M").time()
+
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT id_creador FROM grupos WHERE id_grupo = %s", [id_grupo])
+        fila = cursor.fetchone()
+        if not fila or fila[0] != id_usuario_solicitante:
+            return False, "Solo el creador del grupo puede eliminar el evento para todos."
+
+        cursor.execute("SELECT id_usuario FROM miembros_grupo WHERE id_grupo = %s", [id_grupo])
+        ids_miembros = [r[0] for r in cursor.fetchall()]
+        placeholders = ", ".join(["%s"] * len(ids_miembros))
+
+        if es_rec == 1:
+            cursor.execute(
+                f"""
+                DELETE FROM eventos_calendario
+                WHERE id_usuario IN ({placeholders})
+                  AND es_recurrente = 1 AND titulo = %s AND dia_semana = %s AND hora_inicio = %s AND hora_fin = %s
+                """,
+                ids_miembros + [titulo, int(dia_str), h_ini, h_fin],
+            )
+        else:
+            fecha_ev = datetime.strptime(fecha_str, "%Y-%m-%d").date()
+            cursor.execute(
+                f"""
+                DELETE FROM eventos_calendario
+                WHERE id_usuario IN ({placeholders})
+                  AND es_recurrente = 0 AND titulo = %s AND fecha_especifica = %s AND hora_inicio = %s AND hora_fin = %s
+                """,
+                ids_miembros + [titulo, fecha_ev, h_ini, h_fin],
+            )
+
+    return True, "Evento grupal eliminado para todos los integrantes."
+
+def unirse_evento_grupal(
+    id_grupo,
+    id_usuario,
+    titulo,
+    descripcion,
+    tipo,
+    es_recurrente_str,
+    fecha_str,
+    dia_str,
+    h_ini_str,
+    h_fin_str,
+):
+    """Permite a un miembro del grupo volver a agregar a su calendario una juntada grupal existente."""
+    es_rec = 1 if es_recurrente_str == "1" else 0
+    h_ini = datetime.strptime(h_ini_str[:5], "%H:%M").time()
+    h_fin = datetime.strptime(h_fin_str[:5], "%H:%M").time()
+    desc_sql = descripcion.strip() if descripcion and descripcion != "-" else None
+    tipo_sql = tipo.strip() if tipo and tipo != "-" else "Reunión"
+
+    with connection.cursor() as cursor:
+        # 1. Verificar pertenencia al grupo
+        cursor.execute(
+            "SELECT 1 FROM miembros_grupo WHERE id_grupo = %s AND id_usuario = %s",
+            [id_grupo, id_usuario],
+        )
+        if not cursor.fetchone():
+            return False, "No pertenecés a este grupo."
+
+        if es_rec == 1:
+            dia_iso = int(dia_str)
+
+            # 2. Verificar si ya lo tiene agendado
+            cursor.execute(
+                """
+                SELECT 1 FROM eventos_calendario
+                WHERE id_usuario = %s AND es_recurrente = 1 AND titulo = %s
+                  AND dia_semana = %s AND hora_inicio = %s AND hora_fin = %s
+                """,
+                [id_usuario, titulo, dia_iso, h_ini, h_fin],
+            )
+            if cursor.fetchone():
+                return False, "Ya tenés esta juntada en tu calendario."
+
+            # 3. Validar que no choque con compromisos actuales del usuario
+            cursor.execute(
+                """
+                SELECT 1 FROM eventos_calendario
+                WHERE id_usuario = %s
+                  AND ((es_recurrente = 1 AND dia_semana = %s) OR (es_recurrente = 0 AND WEEKDAY(fecha_especifica) + 1 = %s))
+                  AND hora_inicio < %s AND hora_fin > %s
+                """,
+                [id_usuario, dia_iso, dia_iso, h_fin, h_ini],
+            )
+            if cursor.fetchone():
+                return False, "No podés sumarte porque ahora tenés otro compromiso superpuesto en ese horario."
+
+            # 4. Insertar en su calendario
+            cursor.execute(
+                """
+                INSERT INTO eventos_calendario
+                (id_usuario, titulo, descripcion, tipo, es_recurrente, dia_semana, fecha_especifica, hora_inicio, hora_fin)
+                VALUES (%s, %s, %s, %s, 1, %s, NULL, %s, %s)
+                """,
+                [id_usuario, titulo, desc_sql, tipo_sql, dia_iso, h_ini, h_fin],
+            )
+        else:
+            fecha_ev = datetime.strptime(fecha_str, "%Y-%m-%d").date()
+            dia_iso = fecha_ev.isoweekday()
+
+            cursor.execute(
+                """
+                SELECT 1 FROM eventos_calendario
+                WHERE id_usuario = %s AND es_recurrente = 0 AND titulo = %s
+                  AND fecha_especifica = %s AND hora_inicio = %s AND hora_fin = %s
+                """,
+                [id_usuario, titulo, fecha_ev, h_ini, h_fin],
+            )
+            if cursor.fetchone():
+                return False, "Ya tenés esta juntada en tu calendario."
+
+            cursor.execute(
+                """
+                SELECT 1 FROM eventos_calendario
+                WHERE id_usuario = %s
+                  AND ((es_recurrente = 1 AND dia_semana = %s) OR (es_recurrente = 0 AND fecha_especifica = %s))
+                  AND hora_inicio < %s AND hora_fin > %s
+                """,
+                [id_usuario, dia_iso, fecha_ev, h_fin, h_ini],
+            )
+            if cursor.fetchone():
+                return False, "No podés sumarte porque ahora tenés otro compromiso superpuesto en ese horario."
+
+            cursor.execute(
+                """
+                INSERT INTO eventos_calendario
+                (id_usuario, titulo, descripcion, tipo, es_recurrente, dia_semana, fecha_especifica, hora_inicio, hora_fin)
+                VALUES (%s, %s, %s, %s, 0, NULL, %s, %s, %s)
+                """,
+                [id_usuario, titulo, desc_sql, tipo_sql, fecha_ev, h_ini, h_fin],
+            )
+
+    return True, "Te sumaste nuevamente a la juntada y ya aparece en tu calendario."

@@ -1,10 +1,11 @@
-from django.db import connection, IntegrityError
-from datetime import datetime
+# Importamos los modulos para conectarnos a SQL y capturar errores
+from django.db import connection, IntegrityError 
+from datetime import datetime # Inmportamos datetime para trabajar con fechas y horarios
 
-
+# Funcion de CONSULTA - Obtención de todos los grupos donde el usuario es miembro para mostrarlos en pantalla
 def listar_grupos_usuario(id_usuario):
-    """Consulta (C): Trae todos los grupos donde el usuario es miembro."""
-    with connection.cursor() as cursor:
+    with connection.cursor() as cursor: 
+        # Buscamos los grupos a los que pertenece el usuario, obtenemos el nombre del creador y cantidad de miembros
         sql = """
             SELECT g.id_grupo, g.nombre_grupo, g.descripcion, g.id_creador, g.fecha_creacion,
                    u.nombre AS nombre_creador,
@@ -17,8 +18,7 @@ def listar_grupos_usuario(id_usuario):
         """
         cursor.execute(sql, [id_usuario])
         filas = cursor.fetchall()
-
-    grupos = []
+    grupos = []  # Armamos una lista de diccionarios para pasar los datos limpios al HTML
     for f in filas:
         grupos.append({
             'id_grupo': f[0],
@@ -32,20 +32,22 @@ def listar_grupos_usuario(id_usuario):
         })
     return grupos
 
-
+# Funcion de ALTA - Creacion de grupos insertando automaticamente al creador como miembro
 def crear_grupo(id_usuario, nombre, descripcion=''):
-    """Alta (A): Crea el grupo e inserta automáticamente al creador como miembro."""
-    if not nombre or not nombre.strip():
+    if not nombre or not nombre.strip(): # Verificamos que el nombre del grupo no este vacio
         return False, "Ingresá un nombre para el grupo."
 
+    # Si la descripción esta vacia se guarda como null 
     desc_sql = descripcion.strip() if descripcion and descripcion.strip() else None
 
     try:
         with connection.cursor() as cursor:
+            # 1. Insertamos el nuevo grupo en SQL en la tabla grupos
             sql_grupo = "INSERT INTO grupos (nombre_grupo, descripcion, id_creador) VALUES (%s, %s, %s)"
             cursor.execute(sql_grupo, [nombre.strip(), desc_sql, id_usuario])
-            id_grupo_nuevo = cursor.lastrowid
+            id_grupo_nuevo = cursor.lastrowid # Recuperamos el ID del grupo recién creado (last-row-id)
 
+            # 2. Registra automáticamente al creador en la tabla de miembros
             sql_miembro = "INSERT INTO miembros_grupo (id_grupo, id_usuario) VALUES (%s, %s)"
             cursor.execute(sql_miembro, [id_grupo_nuevo, id_usuario])
 
@@ -53,10 +55,10 @@ def crear_grupo(id_usuario, nombre, descripcion=''):
     except Exception as e:
         return False, f"Error al crear el grupo: {e}"
 
-
+# Funcion de CONSULTA - Obtenemos los datos del grupo y la lista de miembros solo para los usuarios que pertenecen
 def obtener_detalle_grupo(id_grupo, id_usuario):
-    """Consulta (C): Devuelve datos del grupo y lista de miembros solo si el usuario pertenece."""
     with connection.cursor() as cursor:
+        # Verificamos que el grupo exista y el usuario logueado sea miembro
         sql_grupo = """
             SELECT g.id_grupo, g.nombre_grupo, g.descripcion, g.id_creador, g.fecha_creacion
             FROM grupos g
@@ -66,9 +68,10 @@ def obtener_detalle_grupo(id_grupo, id_usuario):
         cursor.execute(sql_grupo, [id_grupo, id_usuario])
         g = cursor.fetchone()
 
-        if not g:
+        if not g: # si no hay grupos
             return None
-
+        
+        # Traemos todos los miembros, primero al creador y el resto ordenados alfabéticamente 
         sql_miembros = """
             SELECT u.id_usuario, u.nombre, u.email
             FROM miembros_grupo mg
@@ -85,7 +88,7 @@ def obtener_detalle_grupo(id_grupo, id_usuario):
             'id_usuario': m[0],
             'nombre': m[1],
             'email': m[2],
-            'es_creador': (m[0] == g[3]),
+            'es_creador': (m[0] == g[3]), # P
         })
 
     return {
@@ -98,102 +101,106 @@ def obtener_detalle_grupo(id_grupo, id_usuario):
         'miembros': miembros,
     }
 
-
+# Funcion de MODIFICACION - edicion de nombre y descripcion del grupo solo si el soliciante es el creador
 def modificar_grupo(id_grupo, id_usuario, nuevo_nombre, nueva_descripcion=''):
-    """Modificación (M): Cambia nombre y descripción del grupo solo si el solicitante es el creador."""
-    if not nuevo_nombre or not nuevo_nombre.strip():
+    if not nuevo_nombre or not nuevo_nombre.strip(): # Verificamos que el nombre no este vacio
         return False, "El nombre del grupo no puede estar vacío."
 
     desc_sql = nueva_descripcion.strip() if nueva_descripcion and nueva_descripcion.strip() else None
 
     try:
         with connection.cursor() as cursor:
+            # Actualiza solo si coincide el id del grupo y el id del creador
             sql = """
                 UPDATE grupos
                 SET nombre_grupo = %s, descripcion = %s
                 WHERE id_grupo = %s AND id_creador = %s
             """
             cursor.execute(sql, [nuevo_nombre.strip(), desc_sql, id_grupo, id_usuario])
-            if cursor.rowcount == 0:
+            if cursor.rowcount == 0: # Si rowcount es 0, significa que el grupo no existe o el que intentó editar no es el creador
                 return False, "No tenés permisos para modificar este grupo."
         return True, "Datos del grupo actualizados."
     except Exception as e:
         return False, f"Error al actualizar el grupo: {e}"
 
-
+# Función de BAJA - Elimina el grupo y sus miembros solo si lo pide el creador
 def eliminar_grupo(id_grupo, id_usuario):
-    """Baja (B): Elimina el grupo y sus membresías solo si el solicitante es el creador."""
     try:
         with connection.cursor() as cursor:
+            # Verificamos quien es el creador del grupo antes de borrar
             cursor.execute("SELECT id_creador FROM grupos WHERE id_grupo = %s", [id_grupo])
             fila = cursor.fetchone()
             if not fila or fila[0] != id_usuario:
                 return False, "Solo el creador puede eliminar este grupo."
 
+            # Primero borramos a los miembros del grupo para respetar la clave foranea (que hace referencia a la clave primaria)
+            # Después borramos al grupo
             cursor.execute("DELETE FROM miembros_grupo WHERE id_grupo = %s", [id_grupo])
             cursor.execute("DELETE FROM grupos WHERE id_grupo = %s AND id_creador = %s", [id_grupo, id_usuario])
         return True, "Grupo eliminado correctamente."
     except Exception as e:
         return False, f"Error al eliminar el grupo: {e}"
 
-
+# Funcion de ALTA - agregar miembros al grupo buscandolos por el mail asociado y solo puede agregar el creador
 def agregar_miembro_por_email(id_grupo, email, id_usuario_solicitante):
-    """Alta de integrante: Busca por email y lo agrega si el solicitante es el creador."""
-    if not email or not email.strip():
+    if not email or not email.strip(): # Verificar que el mail no esta vacio para no procesar sin sentido
         return False, "Ingresá el email del usuario a agregar."
 
     try:
         with connection.cursor() as cursor:
+            # 1. Validamos que el que lo pide sea el creador 
             cursor.execute("SELECT id_creador FROM grupos WHERE id_grupo = %s", [id_grupo])
             grupo = cursor.fetchone()
             if not grupo or grupo[0] != id_usuario_solicitante:
                 return False, "Solo el creador del grupo puede agregar integrantes."
 
+            # 2. Verificamos que el usuario exista en la base de datos con ese email
             cursor.execute("SELECT id_usuario, nombre FROM usuarios WHERE email = %s", [email.strip()])
             usuario = cursor.fetchone()
             if not usuario:
                 return False, "No existe ningún usuario registrado con ese email."
 
+            # 3. Insertamos al usuario como miembro de grupo
             sql_insert = "INSERT INTO miembros_grupo (id_grupo, id_usuario) VALUES (%s, %s)"
             cursor.execute(sql_insert, [id_grupo, usuario[0]])
 
         return True, f"Se agregó a {usuario[1]} al grupo."
     except IntegrityError:
-        return False, "Ese usuario ya forma parte del grupo."
+        return False, "Ese usuario ya forma parte del grupo." # Si el usuario ya forma parte del grupo se evita el duplicado
     except Exception as e:
         return False, f"Error al agregar integrante: {e}"
 
-
+# Funcion de BAJA - el creador puede quitar miembros o los miembros pueden abandonar
 def quitar_miembro(id_grupo, id_usuario_a_quitar, id_usuario_solicitante):
-    """Baja de integrante: El creador quita a un miembro (o un miembro abandona el grupo)."""
     try:
         with connection.cursor() as cursor:
+            # 1. Seleccionamos el id del grupo en particular
             cursor.execute("SELECT id_creador FROM grupos WHERE id_grupo = %s", [id_grupo])
             grupo = cursor.fetchone()
             if not grupo:
                 return False, "El grupo no existe."
 
             id_creador = grupo[0]
+            # Impedimos que el creador salga sin eliminar el grupo entero 
             if id_usuario_a_quitar == id_creador:
                 return False, "El creador no puede quitarse del grupo (debe eliminarlo)."
 
+            # 2. Verificamos que solo el creador pueda eliminar o que el usuario se pueda eliminar a si mismo nada mas
             if id_usuario_solicitante != id_creador and id_usuario_solicitante != id_usuario_a_quitar:
                 return False, "No tenés permisos para quitar a este integrante."
 
+            # 3. Borramos de la tabla de miembros del grupo al usuario solicitante
             cursor.execute(
                 "DELETE FROM miembros_grupo WHERE id_grupo = %s AND id_usuario = %s",
                 [id_grupo, id_usuario_a_quitar]
             )
-        return True, "Integrante quitado del grupo."
+        return True, "Integrante quitado del grupo." # Si todo sale, mensaje de exito en pantalla 
     except Exception as e:
         return False, f"Error al quitar integrante: {e}"
     
-    
+# Funcion de CONSULTA - Buscamos los eventos puntuales y recurrentes agendados para el grupo en particular, indicando los miembros que siguen participando 
 def listar_eventos_grupo(id_grupo, id_usuario):
-    """
-    Consulta los eventos puntuales y recurrentes agendados para este grupo,
-    indicando qué integrantes los conservan y quiénes los eliminaron.
-    """
+    
     dias_nombres = {
         1: "Lunes", 2: "Martes", 3: "Miércoles",
         4: "Jueves", 5: "Viernes", 6: "Sábado", 7: "Domingo",

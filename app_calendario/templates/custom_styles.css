@@ -1,0 +1,121 @@
+/* =========================================
+   PALETA DE COLORES BASADA EN EL MURAL
+   ========================================= */
+:root {
+    --bg-fondo: #DCE6F7;          /* Celeste/lavanda suave del fondo de pantalla */
+    --card-naranja: #FF8A65;      /* Salmón/naranja de las tarjetas de Login y Registro */
+    --btn-turquesa: #38B2AC;      /* Verde/turquesa de los botones principales */
+    --btn-turquesa-hover: #2C8C87;
+    --sidebar-oscuro: #161B33;    /* Azul noche de la barra lateral de navegación */
+    --topbar-turquesa: #45B39D;   /* Barra superior en las vistas internas */
+    --bloque-libre: #48BB78;      /* Verde de los bloques de horarios coincidentes */
+}
+
+body {
+    background-color: var(--bg-fondo);
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0;
+}
+
+/* =========================================
+   PANTALLAS DE LOGIN Y REGISTRO (MURAL)
+   ========================================= */
+.auth-wrapper {
+    min-height: 90vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.card-mural {
+    background-color: var(--card-naranja);
+    border: none;
+    border-radius: 18px;
+    padding: 2.2rem;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+    width: 100%;
+    max-width: 420px;
+}
+
+.card-mural h3 {
+    font-weight: 800;
+    color: #1A202C;
+    letter-spacing: 0.5px;
+}
+
+.card-mural .form-label {
+    font-weight: 600;
+    color: #1A202C;
+    margin-bottom: 4px;
+}
+
+.card-mural .form-control {
+    background-color: #FFFFFF;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 12px;
+}
+
+.btn-mural-turquoise {
+    background-color: var(--btn-turquesa);
+    border: none;
+    border-radius: 10px;
+    color: #1A202C;
+    font-weight: 700;
+    padding: 10px 20px;
+    transition: background-color 0.2s ease;
+}
+
+.btn-mural-turquoise:hover {
+    background-color: var(--btn-turquesa-hover);
+    color: #FFFFFF;
+}
+
+.auth-link {
+    color: #1A202C;
+    font-size: 0.9rem;
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.auth-link:hover {
+    text-decoration: underline;
+}
+
+/* =========================================
+   ESTRUCTURA INTERNA (BARRA SUPERIOR + SIDEBAR)
+   ========================================= */
+.topbar-mural {
+    background-color: var(--topbar-turquesa);
+    color: #1A202C;
+    padding: 12px 24px;
+    font-weight: 700;
+}
+
+.sidebar-navigation {
+    background-color: var(--sidebar-oscuro);
+    min-height: calc(100vh - 56px);
+    padding-top: 20px;
+}
+
+.sidebar-navigation .nav-link {
+    color: #E2E8F0;
+    padding: 12px 20px;
+    font-weight: 500;
+    border-left: 4px solid transparent;
+}
+
+.sidebar-navigation .nav-link:hover,
+.sidebar-navigation .nav-link.active {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #FFFFFF;
+    border-left-color: var(--topbar-turquesa);
+}
+
+.bloque-coincidencia {
+    background-color: var(--bloque-libre);
+    color: #1A202C;
+    border-radius: 10px;
+    padding: 14px;
+    font-weight: 600;
+}

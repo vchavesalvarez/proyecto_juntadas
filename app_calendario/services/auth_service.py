@@ -35,7 +35,7 @@ def registrar_usuario(nombre, email, password):
     except Exception as e:
         return False, f"Error en la base de datos: {e}" # Si hay un error mostramos en pantalla la razón
 
-# Funcion
+# Funcion para validar el inicio de sesion 
 def validar_login(email, password):
     
     email_limpio = (email or "").strip().lower() # Normalizamos el mail ingresado para que coincida con el buscado en la base de datos

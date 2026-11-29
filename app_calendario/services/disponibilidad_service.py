@@ -11,14 +11,11 @@ def hora_a_minutos(hora_bd):
     minutos = int(partes[1])
     return horas * 60 + minutos
         
-
+# Funcion para convertir minutos a horas en formato separado por ":"
 def minutos_a_hora(minutos_totales):
-    """Convierte minutos desde las 00:00 a formato HH:MM."""
     h = minutos_totales // 60 # Division entera para obtener la cantidad de horas
     m = minutos_totales % 60 # Resto de la división para sacar los minutos
     return f"{h:02d}:{m:02d}" # Formato deseado de la hora
-
-
 
 # Función para calcular los horarios libres coincidentes dentro de un grupo
 def calcular_disponibilidad_grupo(id_grupo, id_usuario_solicitante, fecha_desde_str,
@@ -134,9 +131,7 @@ def calcular_disponibilidad_grupo(id_grupo, id_usuario_solicitante, fecha_desde_
         dia_actual += timedelta(days=1) # Avanzamos al dia siguiente sumando 1 dia
 
     return True, "Disponibilidad calculada correctamente.", resultados
-
-    
-    
+   
 # Función para crear eventos grupales puntuales o recurrentes para todos los miembros del grupo, con las validaciones necesarias
 def crear_evento_grupal(id_grupo, id_usuario_solicitante, titulo, descripcion, tipo,
     es_recurrente_str, fecha_str, dia_semana_str, hora_inicio_str, hora_fin_str,

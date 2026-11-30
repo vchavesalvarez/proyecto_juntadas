@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta
 # Importamos de Django el connection para ejecutar consultas en SQL 
 from django.db import connection
-from app_calendario.services.evento_service import validar_rango_inicio_fin
+from app_calendario.services.evento_service import validar_rango_inicio_fin, crear_evento
 
 # Función para convertir el horario que devuelve SQL a texto y separarlo por ":"
 def hora_a_minutos(hora_bd):
@@ -247,20 +247,13 @@ def crear_evento_grupal(id_grupo, id_usuario_solicitante, titulo, descripcion, t
                 nombres_str = ", ".join(ocupados)
                 return False, f"No se puede agendar: {nombres_str} ya tiene(n) compromisos en esa franja horaria."
 
-            # 4. Si todos estan libres, insertamos una copia del evento en el calendario de cada uno
-            sql_insert = """
-                INSERT INTO eventos_calendario
-                (id_usuario, titulo, descripcion, tipo, es_recurrente, dia_semana, fecha_especifica, hora_inicio, hora_fin)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """
-            dia_semana_sql = dia_iso if es_recurrente == 1 else None # Si es recurrente se guarda el dia de la semana y null la fecha puntual, si es puntual es al reves
-            fecha_sql = None if es_recurrente == 1 else fecha_ev
-
+            # 4. Si todos estan libres, insertamos una copia del evento en el calendario de cada uno. Reciclando crear_evento() 
+            tipo_final = tipo.strip() if tipo and tipo.strip() else "Reunión"
             for uid in ids_miembros:
-                cursor.execute(
-                    sql_insert,
-                    [uid, titulo_completo, desc_sql, tipo_sql, es_recurrente, dia_semana_sql, fecha_sql, h_ini, h_fin],
-                )
+                ok, msg = crear_evento(uid, titulo_completo, descripcion, tipo_final, es_recurrente_str,
+                dia_semana_str, fecha_str, hora_inicio_str, hora_fin_str,)
+                if not ok:
+                    return False, msg
 
         # Confirmación indicando tipo de frecuencia y cuantas personas estan 
         frecuencia_txt = "semanal" if es_recurrente == 1 else "puntual" 

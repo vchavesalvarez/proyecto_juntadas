@@ -119,3 +119,61 @@ body {
     padding: 14px;
     font-weight: 600;
 }
+
+/* =========================================
+   TARJETAS Y COMPONENTES REUTILIZABLES
+   ========================================= */
+.panel-oscuro {
+    background-color: var(--sidebar-oscuro);
+    color: #FFFFFF;
+    border-radius: 16px;
+    padding: 1.5rem;
+}
+
+.panel-oscuro-item {
+    background-color: rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    padding: 0.9rem;
+}
+
+.card-mural-blanca {
+    background-color: #FFFFFF;
+    border: none;
+    border-radius: 16px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.btn-mural-naranja {
+    background-color: var(--card-naranja);
+    border: none;
+    border-radius: 10px;
+    color: #1A202C;
+    font-weight: 700;
+    padding: 10px 20px;
+    transition: opacity 0.2s ease;
+}
+
+.btn-mural-naranja:hover {
+    opacity: 0.9;
+    color: #1A202C;
+}
+
+.badge-naranja {
+    background-color: var(--card-naranja);
+    color: #1A202C;
+    border-radius: 8px;
+}
+
+.badge-verde {
+    background-color: var(--bloque-libre);
+    color: #1A202C;
+    border-radius: 8px;
+}
+
+.texto-oscuro {
+    color: var(--sidebar-oscuro);
+}
+
+.texto-turquesa {
+    color: var(--topbar-turquesa);
+}

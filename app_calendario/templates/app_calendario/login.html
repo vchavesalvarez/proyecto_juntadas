@@ -1,35 +1,38 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>Login - Proyecto Juntadas</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="container mt-5" style="max-width: 450px;">
-    <h2 class="mb-3">Iniciar Sesión</h2>
 
-    {% if mensaje_exito %}
-        <div class="alert alert-success">{{ mensaje_exito }}</div>
-    {% endif %}
-    {% if mensaje_error %}
-        <div class="alert alert-danger">{{ mensaje_error }}</div>
-    {% endif %}
+{% extends 'app_calendario/base.html' %}
+{% block title %}Login - Proyecto Juntadas{% endblock %}
 
-    <form method="POST" action="{% url 'login' %}">
-        {% csrf_token %}
-        <div class="mb-3">
-            <label class="form-label">Email</label>
-            <input type="email" name="email" class="form-control" value="{{ email|default:'' }}" required>
+{% block auth_content %}
+<div class="auth-wrapper">
+    <div class="card-mural">
+        <h3 class="text-center mb-1">PROYECTO JUNTADAS</h3>
+        <p class="text-center fw-semibold mb-4">Bienvenid@</p>
+
+        {% if mensaje_exito %}
+            <div class="alert alert-success">{{ mensaje_exito }}</div>
+        {% endif %}
+        {% if mensaje_error %}
+            <div class="alert alert-danger">{{ mensaje_error }}</div>
+        {% endif %}
+
+        <form method="POST" action="{% url 'login' %}">
+            {% csrf_token %}
+            <div class="mb-3">
+                <label class="form-label">Usuario (Email)</label>
+                <input type="email" name="email" class="form-control" value="{{ email|default:'' }}" placeholder="ejemplo@mail.com" required>
+            </div>
+            <div class="mb-4">
+                <label class="form-label">Contraseña</label>
+                <input type="password" name="password" class="form-control" placeholder="••••••••" required>
+            </div>
+            <div class="text-center">
+                <button type="submit" class="btn btn-mural-turquoise px-5 w-100">Iniciar Sesión</button>
+            </div>
+        </form>
+
+        <div class="text-center mt-3">
+            <a href="{% url 'registro' %}" class="auth-link">¿Aún no tenés una cuenta?<br>Registrate acá</a>
         </div>
-        <div class="mb-3">
-            <label class="form-label">Contraseña</label>
-            <input type="password" name="password" class="form-control" required>
-        </div>
-        <button type="submit" class="btn btn-success w-100">Ingresar</button>
-    </form>
-
-    <p class="mt-3 text-center">
-        ¿No tenés cuenta? <a href="{% url 'registro' %}">Registrate acá</a>
-    </p>
-</body>
-</html>
+    </div>
+</div>
+{% endblock %}

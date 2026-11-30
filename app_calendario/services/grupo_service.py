@@ -1,6 +1,8 @@
 # Importamos los modulos para conectarnos a SQL y capturar errores
 from django.db import connection, IntegrityError 
 from datetime import datetime # Inmportamos datetime para trabajar con fechas y horarios
+from app_calendario.services.evento_service import validar_rango_inicio_fin, crear_evento, modificar_evento, eliminar_evento
+
 
 # Funcion de CONSULTA - Obtención de todos los grupos donde el usuario es miembro para mostrarlos en pantalla
 def listar_grupos_usuario(id_usuario):
@@ -201,12 +203,13 @@ def quitar_miembro(id_grupo, id_usuario_a_quitar, id_usuario_solicitante):
 # Funcion de CONSULTA - Buscamos los eventos puntuales y recurrentes agendados para el grupo en particular, indicando los miembros que siguen participando 
 def listar_eventos_grupo(id_grupo, id_usuario):
     
-    dias_nombres = {
+    dias_nombres = { # Diccionario para traducir numero de dia guardado en base de datos a su nombre
         1: "Lunes", 2: "Martes", 3: "Miércoles",
         4: "Jueves", 5: "Viernes", 6: "Sábado", 7: "Domingo",
     }
 
     with connection.cursor() as cursor:
+        # 1. Verificamos la pertenencia y obtenemos el nombre del grupo para armar el prefijo "[NombreGrupo] "
         cursor.execute(
             """
             SELECT g.nombre_grupo
@@ -220,8 +223,9 @@ def listar_eventos_grupo(id_grupo, id_usuario):
         if not fila:
             return []
 
-        prefijo = f"[{fila[0]}] %"
-
+        prefijo = f"[{fila[0]}] %" # Agregamos el prefijo al principio del titulo del evento
+        
+        # 2. Obtenemos el ID y nombre de todos los integrantes actuales del grupo
         cursor.execute(
             """
             SELECT u.id_usuario, u.nombre
@@ -235,9 +239,10 @@ def listar_eventos_grupo(id_grupo, id_usuario):
         miembros = cursor.fetchall()
         ids_miembros = [m[0] for m in miembros]
 
-        if not ids_miembros:
+        if not ids_miembros: # si no hay miembros
             return []
 
+        # 3. Buscamos todas las juntadas que empiezan con el prefijo del grupo en los calendarios de cada miembro
         placeholders = ", ".join(["%s"] * len(ids_miembros))
         sql_unicos = f"""
             SELECT DISTINCT titulo, descripcion, tipo, es_recurrente, dia_semana, fecha_especifica, hora_inicio, hora_fin
@@ -250,6 +255,7 @@ def listar_eventos_grupo(id_grupo, id_usuario):
         juntadas = cursor.fetchall()
 
         eventos = []
+        # 4. Para cada juntada encontrada, consulta qué miembros la tienen agendada todavía y quiénes la borraron
         for titulo, desc, tipo, es_rec, dia_sem, fecha, h_ini, h_fin in juntadas:
             if es_rec == 1:
                 cursor.execute(
@@ -280,7 +286,9 @@ def listar_eventos_grupo(id_grupo, id_usuario):
                     ids_miembros + [titulo, fecha, h_ini, h_fin],
                 )
 
+            # Conjunto con los ID de los usuarios que sí tienen ese evento en su calendario.
             ids_confirmados = {r[0] for r in cursor.fetchall()}
+            # Separa los nombres en dos listas: confirmados vs. quienes lo borraron de su calendario personal para mostrarlo de manera diferencial en el HTML
             confirmados = [nombre for uid, nombre in miembros if uid in ids_confirmados]
             eliminaron = [nombre for uid, nombre in miembros if uid not in ids_confirmados]
 
@@ -296,30 +304,17 @@ def listar_eventos_grupo(id_grupo, id_usuario):
                 'hora_fin': h_fin,
                 'confirmados': confirmados,
                 'eliminaron': eliminaron,
+                # Indica si el usuario logueado tiene el evento activo (si es False, en el HTML muestra el botón "Unirme").
                 'usuario_unido': id_usuario in ids_confirmados,
             })
 
     return eventos
 
-def modificar_evento_grupal(
-    id_grupo,
-    id_usuario_solicitante,
-    titulo_orig,
-    fecha_orig_str,
-    dia_orig_str,
-    h_ini_orig_str,
-    h_fin_orig_str,
-    nuevo_titulo,
-    nueva_desc,
-    nuevo_tipo,
-    nueva_fecha_str,
-    nuevo_dia_str,
-    nueva_h_ini_str,
-    nueva_h_fin_str,
-    es_recurrente_str,
+# Funcion de MODIFICACION - para poder cambiar los atributos del evento grupal en el calendario de todos los miembros que siguen
+def modificar_evento_grupal(id_grupo, id_usuario_solicitante, titulo_orig, fecha_orig_str, dia_orig_str, h_ini_orig_str, 
+    h_fin_orig_str, nuevo_titulo, nueva_desc, nuevo_tipo, nueva_fecha_str, nuevo_dia_str, nueva_h_ini_str, nueva_h_fin_str, es_recurrente_str,
 ):
-    """Modifica una juntada grupal en el calendario de todos los miembros que aún la conservan."""
-    if not nuevo_titulo or not nuevo_titulo.strip():
+    if not nuevo_titulo or not nuevo_titulo.strip(): # Verificacion de que el nuevo titulo no este vacio
         return False, "El título no puede estar vacío."
 
     es_rec = 1 if es_recurrente_str == "1" else 0
@@ -332,14 +327,14 @@ def modificar_evento_grupal(
     except ValueError:
         return False, "Formato de horario inválido."
 
-    if nueva_h_fin <= nueva_h_ini:
-        return False, "La hora de fin debe ser posterior a la de inicio."
+    if not validar_rango_inicio_fin(nueva_h_ini, nueva_h_fin):
+        return False, "La hora de fin debe ser posterior a la hora de inicio.", []
 
     desc_sql = nueva_desc.strip() if nueva_desc and nueva_desc.strip() else None
     tipo_sql = nuevo_tipo.strip() if nuevo_tipo and nuevo_tipo.strip() else "Reunión"
-
+    
     with connection.cursor() as cursor:
-        # 1. Verificar que el solicitante sea el creador del grupo
+        # 1. Verificar que el editor sea el creador del grupo
         cursor.execute(
             "SELECT nombre_grupo, id_creador FROM grupos WHERE id_grupo = %s",
             [id_grupo],
@@ -348,6 +343,7 @@ def modificar_evento_grupal(
         if not fila_grupo or fila_grupo[1] != id_usuario_solicitante:
             return False, "Solo el creador del grupo puede modificar eventos grupales."
 
+        # Aseguramos que el título actualizado mantenga el prefijo "[NombreGrupo] "
         nombre_grupo = fila_grupo[0]
         prefijo = f"[{nombre_grupo}] "
         titulo_final = nuevo_titulo.strip()
@@ -356,13 +352,13 @@ def modificar_evento_grupal(
 
         cursor.execute("SELECT id_usuario FROM miembros_grupo WHERE id_grupo = %s", [id_grupo])
         ids_miembros = [r[0] for r in cursor.fetchall()]
-        placeholders = ", ".join(["%s"] * len(ids_miembros))
+        placeholders = ", ".join(["%s"] * len(ids_miembros))    
 
-        if es_rec == 1:
+        if es_rec == 1: # si la juntada es recurrente
             dia_orig = int(dia_orig_str)
             nuevo_dia = int(nuevo_dia_str)
 
-            # Validar que el nuevo horario no choque con OTROS eventos de los miembros
+            # 2. Validamos que el nuevo día/horario no choque con otros eventos de cada miembro
             cursor.execute(
                 f"""
                 SELECT DISTINCT u.nombre
@@ -379,6 +375,7 @@ def modificar_evento_grupal(
             if ocupados:
                 return False, f"Conflicto horario: {', '.join(ocupados)} ya tiene(n) compromisos en ese horario."
 
+            # 3. Buscamos los id de evento y id de usuario en los calendarios de los miembros que con
             cursor.execute(
                 f"""
                 UPDATE eventos_calendario
@@ -386,11 +383,12 @@ def modificar_evento_grupal(
                 WHERE id_usuario IN ({placeholders})
                   AND es_recurrente = 1 AND titulo = %s AND dia_semana = %s AND hora_inicio = %s AND hora_fin = %s
                 """,
-                [titulo_final, desc_sql, tipo_sql, nuevo_dia, nueva_h_ini, nueva_h_fin]
-                + ids_miembros
-                + [titulo_orig, dia_orig, h_ini_orig, h_fin_orig],
+                ids_miembros + [titulo_orig, dia_orig, h_ini_orig, h_fin_orig],
             )
-        else:
+            filas_a_editar = cursor.fetchall()
+            fecha_para_editar = None
+            dia_para_editar = nuevo_dia_str            
+        else: # Misma lógica de validación de conflictos y actualización, pero para eventos puntuales 
             fecha_orig = datetime.strptime(fecha_orig_str, "%Y-%m-%d").date()
             nueva_fecha = datetime.strptime(nueva_fecha_str, "%Y-%m-%d").date()
             nuevo_dia_iso = nueva_fecha.isoweekday()
@@ -418,30 +416,41 @@ def modificar_evento_grupal(
                 WHERE id_usuario IN ({placeholders})
                   AND es_recurrente = 0 AND titulo = %s AND fecha_especifica = %s AND hora_inicio = %s AND hora_fin = %s
                 """,
-                [titulo_final, desc_sql, tipo_sql, nueva_fecha, nueva_h_ini, nueva_h_fin]
-                + ids_miembros
-                + [titulo_orig, fecha_orig, h_ini_orig, h_fin_orig],
+                ids_miembros + [titulo_orig, fecha_orig, h_ini_orig, h_fin_orig],
             )
+            filas_a_editar = cursor.fetchall()
+            fecha_para_editar = nueva_fecha_str
+            dia_para_editar = None
+            
+            # 4. Reciclamos modificar_evento() para actualizar la fila de cada integrante
+            for id_ev, id_usr in filas_a_editar:
+                ok, msg = modificar_evento(id_ev, id_usr, titulo_final, nueva_desc, nuevo_tipo, es_recurrente_str, dia_para_editar,
+                    fecha_para_editar, nueva_h_ini_str[:5], nueva_h_fin_str[:5])
+                if not ok:
+                    return False, msg
+            
 
     return True, "Evento grupal actualizado para todos los integrantes."
 
-
+# Funcion de BAJA - eliminar una juntada grupal de todos los calendarios, solo lo puede hacer el creador  
 def eliminar_evento_grupal(id_grupo, id_usuario_solicitante, titulo, es_recurrente_str, fecha_str, dia_str, h_ini_str, h_fin_str):
-    """Elimina una juntada grupal de todos los calendarios de los miembros (solo creador)."""
     es_rec = 1 if es_recurrente_str == "1" else 0
     h_ini = datetime.strptime(h_ini_str[:5], "%H:%M").time()
     h_fin = datetime.strptime(h_fin_str[:5], "%H:%M").time()
 
     with connection.cursor() as cursor:
+        # Verificamos que sea el creador el que lo quiere eliminar
         cursor.execute("SELECT id_creador FROM grupos WHERE id_grupo = %s", [id_grupo])
         fila = cursor.fetchone()
         if not fila or fila[0] != id_usuario_solicitante:
             return False, "Solo el creador del grupo puede eliminar el evento para todos."
 
+        # Obtenemos IDs de los miembros del grupo
         cursor.execute("SELECT id_usuario FROM miembros_grupo WHERE id_grupo = %s", [id_grupo])
         ids_miembros = [r[0] for r in cursor.fetchall()]
         placeholders = ", ".join(["%s"] * len(ids_miembros))
 
+        # Ejecutar el delete en todos los miembros del grupo
         if es_rec == 1:
             cursor.execute(
                 f"""
@@ -461,27 +470,24 @@ def eliminar_evento_grupal(id_grupo, id_usuario_solicitante, titulo, es_recurren
                 """,
                 ids_miembros + [titulo, fecha_ev, h_ini, h_fin],
             )
-
+            filas_a_borrar = cursor.fetchall()
+        
+            # 4. Reciclamos eliminar_evento() para borrar la copia de cada integrante
+            for id_ev, id_usr in filas_a_borrar:
+                ok, msg = eliminar_evento(id_ev, id_usr)
+                if not ok:
+                    return False, msg
+        
     return True, "Evento grupal eliminado para todos los integrantes."
 
-def unirse_evento_grupal(
-    id_grupo,
-    id_usuario,
-    titulo,
-    descripcion,
-    tipo,
-    es_recurrente_str,
-    fecha_str,
-    dia_str,
-    h_ini_str,
-    h_fin_str,
-):
-    """Permite a un miembro del grupo volver a agregar a su calendario una juntada grupal existente."""
+# Funcion ALTA - permite que un miembro del grupo se vuelva a agregar a una juntada existente
+def unirse_evento_grupal(id_grupo, id_usuario, titulo, descripcion, tipo, es_recurrente_str,
+    fecha_str, dia_str, h_ini_str, h_fin_str):
     es_rec = 1 if es_recurrente_str == "1" else 0
     h_ini = datetime.strptime(h_ini_str[:5], "%H:%M").time()
     h_fin = datetime.strptime(h_fin_str[:5], "%H:%M").time()
-    desc_sql = descripcion.strip() if descripcion and descripcion != "-" else None
-    tipo_sql = tipo.strip() if tipo and tipo != "-" else "Reunión"
+    desc_limpia = "" if descripcion == "-" else descripcion
+    tipo_limpio = "Reunión" if tipo == "-" else tipo
 
     with connection.cursor() as cursor:
         # 1. Verificar pertenencia al grupo
@@ -495,7 +501,7 @@ def unirse_evento_grupal(
         if es_rec == 1:
             dia_iso = int(dia_str)
 
-            # 2. Verificar si ya lo tiene agendado
+            # 2. Verificar si ya lo tiene agendado para evitar duplicados
             cursor.execute(
                 """
                 SELECT 1 FROM eventos_calendario
@@ -519,17 +525,8 @@ def unirse_evento_grupal(
             )
             if cursor.fetchone():
                 return False, "No podés sumarte porque ahora tenés otro compromiso superpuesto en ese horario."
-
-            # 4. Insertar en su calendario
-            cursor.execute(
-                """
-                INSERT INTO eventos_calendario
-                (id_usuario, titulo, descripcion, tipo, es_recurrente, dia_semana, fecha_especifica, hora_inicio, hora_fin)
-                VALUES (%s, %s, %s, %s, 1, %s, NULL, %s, %s)
-                """,
-                [id_usuario, titulo, desc_sql, tipo_sql, dia_iso, h_ini, h_fin],
-            )
         else:
+            # Mismo flujo (verificar duplicado -> validar superposición -> insertar) para juntadas puntuales.
             fecha_ev = datetime.strptime(fecha_str, "%Y-%m-%d").date()
             dia_iso = fecha_ev.isoweekday()
 
@@ -555,14 +552,9 @@ def unirse_evento_grupal(
             )
             if cursor.fetchone():
                 return False, "No podés sumarte porque ahora tenés otro compromiso superpuesto en ese horario."
-
-            cursor.execute(
-                """
-                INSERT INTO eventos_calendario
-                (id_usuario, titulo, descripcion, tipo, es_recurrente, dia_semana, fecha_especifica, hora_inicio, hora_fin)
-                VALUES (%s, %s, %s, %s, 0, NULL, %s, %s, %s)
-                """,
-                [id_usuario, titulo, desc_sql, tipo_sql, fecha_ev, h_ini, h_fin],
-            )
-
+    # 4. Insertar en su calendario la juntada 
+    ok, msg = crear_evento(id_usuario, titulo, desc_limpia, tipo_limpio, es_recurrente_str, dia_str, fecha_str, h_ini_str[:5], h_fin_str[:5])
+    if not ok:
+        return False, msg
+    
     return True, "Te sumaste nuevamente a la juntada y ya aparece en tu calendario."

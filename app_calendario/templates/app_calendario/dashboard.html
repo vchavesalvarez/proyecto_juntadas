@@ -1,20 +1,69 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>Dashboard - Proyecto Juntadas</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="container mt-5">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2>Hola, {{ nombre_usuario }}</h2>
-        <a href="{% url 'logout' %}" class="btn btn-outline-danger">Cerrar Sesión</a>
+{% extends 'app_calendario/base.html' %}
+{% block title %}Inicio - Proyecto Juntadas{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="fw-bold mb-1 texto-oscuro">¡Hola, {{ nombre_usuario }}! 👋</h3>
+        <p class="text-muted mb-0">Bienvenido a tu organizador de horarios y juntadas grupales.</p>
+    </div>
+    <a href="{% url 'calendario' %}" class="btn btn-mural-turquoise">+ Agendar Evento</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-8">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <div class="card card-mural-blanca h-100">
+                    <div class="card-body p-4 d-flex flex-column justify-content-between">
+                        <div>
+                            <span class="badge badge-naranja mb-2 px-3 py-2">📅 Agenda Personal</span>
+                            <h5 class="fw-bold mt-2 texto-oscuro">Mi Calendario</h5>
+                            <p class="text-muted small">
+                                Revisá tus compromisos semanales, cargá eventos puntuales o recurrentes y mantené tu disponibilidad al día.
+                            </p>
+                        </div>
+                        <a href="{% url 'calendario' %}" class="btn btn-mural-turquoise w-100 mt-3">
+                            Ir a Mi Calendario
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card card-mural-blanca h-100">
+                    <div class="card-body p-4 d-flex flex-column justify-content-between">
+                        <div>
+                            <span class="badge badge-verde mb-2 px-3 py-2">👥 Coordinación Grupal</span>
+                            <h5 class="fw-bold mt-2 texto-oscuro">Mis Grupos</h5>
+                            <p class="text-muted small">
+                                Creá grupos con tus compañeros, buscá franjas horarias libres en común y agendá juntadas para todos.
+                            </p>
+                        </div>
+                        <a href="{% url 'grupos' %}" class="btn btn-mural-naranja w-100 mt-3">
+                            Ver Mis Grupos
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <div class="alert alert-info">
-        ¡Iniciaste sesión correctamente! Esta pantalla está protegida y solo se ve si hay una sesión activa en Django.
+    <div class="col-md-4">
+        <div class="panel-oscuro h-100 shadow-sm">
+            <h5 class="fw-bold mb-3 texto-turquesa">💡 ¿Cómo empezar?</h5>
+            <ul class="list-unstyled small mb-0 d-flex flex-column gap-3">
+                <li class="panel-oscuro-item">
+                    <strong>1. Cargá tus horarios:</strong> Entrá a <em>Mi Calendario</em> y registrá tus clases o compromisos fijos.
+                </li>
+                <li class="panel-oscuro-item">
+                    <strong>2. Armá tu grupo:</strong> En <em>Mis Grupos</em> agregá a los integrantes por su email.
+                </li>
+                <li class="panel-oscuro-item">
+                    <strong>3. Encontrá huecos libres:</strong> Usá el buscador de disponibilidad para coordinar sin superposiciones.
+                </li>
+            </ul>
+        </div>
     </div>
-    <a href="{% url 'calendario' %}" class="btn btn-primary">Ir a Mi Calendario</a>
-    <a href="{% url 'grupos' %}" class="btn btn-success">Mis Grupos</a>
-</body>
-</html>
+</div>
+{% endblock %}

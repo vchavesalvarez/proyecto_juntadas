@@ -27,7 +27,6 @@ DEBUG = True
 
 ALLOWED_HOSTS = []
 
-
 # Application definition
 
 INSTALLED_APPS = [
@@ -79,8 +78,8 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
         'NAME': 'organizador_grupos',  # Base de datos definida en el script SQL
-        'USER': 'root',                # Tu usuario de MySQL local
-        'PASSWORD': '123456',                # Tu contraseña de MySQL local
+        'USER': 'root',                # Usuario de MySQL local
+        'PASSWORD': '123456',                # Contraseña de MySQL local
         'HOST': 'localhost',
         'PORT': '3306',
     }

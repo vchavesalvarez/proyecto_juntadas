@@ -1,238 +1,272 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>{{ grupo.nombre }} - Proyecto Juntadas</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="container mt-4" style="max-width: 850px;">
-    <div class="d-flex justify-content-between align-items-center mb-1">
-        <h2>Grupo: {{ grupo.nombre }}</h2>
-        <div class="d-flex gap-2">
-            <a href="{% url 'disponibilidad_grupo' grupo.id_grupo %}" class="btn btn-primary btn-sm">Agendar evento grupal</a>
-            <a href="{% url 'grupos' %}" class="btn btn-outline-secondary btn-sm">Volver a Mis Grupos</a>
-        </div>
+{% extends 'app_calendario/base.html' %}
+{% block title %}{{ grupo.nombre }} - Proyecto Juntadas{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-1 texto-oscuro">👥 {{ grupo.nombre }}</h3>
+        {% if grupo.descripcion %}
+            <p class="text-muted mb-0">{{ grupo.descripcion }}</p>
+        {% endif %}
     </div>
-    {% if grupo.descripcion %}<p class="text-muted mb-3">{{ grupo.descripcion }}</p>{% endif %}
-
-    {% if mensaje_exito %}<div class="alert alert-success">{{ mensaje_exito }}</div>{% endif %}
-    {% if mensaje_error %}<div class="alert alert-danger">{{ mensaje_error }}</div>{% endif %}
-
-    {% if grupo.es_creador %}
-    <div class="card mb-4">
-        <div class="card-header fw-bold">Administrar Grupo (Solo Creador)</div>
-        <div class="card-body">
-            <form method="POST" class="row g-2 mb-3">
-                {% csrf_token %}
-                <input type="hidden" name="accion" value="editar_nombre">
-                <div class="col-md-4">
-                    <input type="text" name="nombre" class="form-control" value="{{ grupo.nombre }}" required>
-                </div>
-                <div class="col-md-5">
-                    <input type="text" name="descripcion" class="form-control" value="{{ grupo.descripcion }}" placeholder="Descripción (opcional)">
-                </div>
-                <div class="col-md-3">
-                    <button type="submit" class="btn btn-warning w-100">Guardar Cambios</button>
-                </div>
-            </form>
-
-            <form method="POST" class="row g-2">
-                {% csrf_token %}
-                <input type="hidden" name="accion" value="agregar_miembro">
-                <div class="col-md-9">
-                    <input type="email" name="email" class="form-control" placeholder="Email de usuario registrado (ej: companera@mail.com)" required>
-                </div>
-                <div class="col-md-3">
-                    <button type="submit" class="btn btn-success w-100">Agregar Miembro</button>
-                </div>
-            </form>
-        </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'disponibilidad_grupo' grupo.id_grupo %}" class="btn btn-mural-turquoise">
+            🔍 Buscar Horarios / Agendar Juntada
+        </a>
+        <a href="{% url 'grupos' %}" class="btn btn-outline-secondary">
+            Volver a Mis Grupos
+        </a>
     </div>
-    {% endif %}
+</div>
 
-    <h4>Integrantes ({{ grupo.miembros|length }})</h4>
-    <table class="table table-bordered">
-        <thead>
-            <tr>
-                <th>Nombre</th>
-                <th>Email</th>
-                <th>Rol</th>
-                <th>Acciones</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for m in grupo.miembros %}
-            <tr>
-                <td>{{ m.nombre }}</td>
-                <td>{{ m.email }}</td>
-                <td>{% if m.es_creador %}<span class="badge bg-primary">Creador</span>{% else %}Miembro{% endif %}</td>
-                <td>
+{% if mensaje_exito %}
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        {{ mensaje_exito }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+{% endif %}
+{% if mensaje_error %}
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        {{ mensaje_error }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+{% endif %}
+
+<div class="row g-4">
+    <!-- COLUMNA IZQUIERDA OSCURA -->
+    <div class="col-lg-4">
+        <div class="panel-oscuro shadow-sm">
+            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary">
+                <span class="fw-bold texto-turquesa">Integrantes ({{ grupo.miembros|length }})</span>
+                {% if grupo.es_creador %}
+                    <span class="badge badge-naranja">Sos Creador</span>
+                {% endif %}
+            </div>
+
+            <!-- Lista de Miembros -->
+            <div class="d-flex flex-column gap-2 mb-4">
+                {% for m in grupo.miembros %}
+                <div class="panel-oscuro-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-semibold">
+                            {{ m.nombre }}
+                            {% if m.es_creador %}
+                                <span class="badge badge-verde ms-1">Creador</span>
+                            {% endif %}
+                        </div>
+                        <small class="text-light opacity-75">{{ m.email }}</small>
+                    </div>
+
                     {% if not m.es_creador and grupo.es_creador or m.id_usuario == id_usuario_actual and not m.es_creador %}
                     <form method="POST" action="{% url 'quitar_miembro' grupo.id_grupo m.id_usuario %}" onsubmit="return confirm('¿Quitar de este grupo?');">
                         {% csrf_token %}
-                        <button type="submit" class="btn btn-sm btn-outline-danger">
-                            {% if m.id_usuario == id_usuario_actual %}Abandonar{% else %}Quitar{% endif %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2">
+                            {% if m.id_usuario == id_usuario_actual %}Salir{% else %}Quitar{% endif %}
                         </button>
                     </form>
-                    {% else %}
-                    -
                     {% endif %}
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+                </div>
+                {% endfor %}
+            </div>
 
-    <h4 class="mt-4">Juntadas Agendadas del Grupo ({{ eventos_grupo|length }})</h4>
-    <table class="table table-bordered mb-5 align-middle">
-        <thead class="table-light">
-            <tr>
-                <th>Título</th>
-                <th>Tipo</th>
-                <th>Descripción</th>
-                <th>Fecha y Horario</th>
-                <th>Asistencia</th>
-                <th style="width: 185px;">Acciones</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for ev in eventos_grupo %}
-            <tr>
-                <td><strong>{{ ev.titulo }}</strong></td>
-                <td><span class="badge bg-secondary">{{ ev.tipo }}</span></td>
-                <td>{{ ev.descripcion }}</td>
-                <td>
-                    {% if ev.es_recurrente == 1 %}
-                        <span class="badge bg-info text-dark">Todos los {{ ev.dia_nombre }}</span><br>
-                    {% else %}
-                        {{ ev.fecha|date:"d/m/Y" }}<br>
-                    {% endif %}
-                    <small class="text-muted">{{ ev.hora_inicio|time:"H:i" }} a {{ ev.hora_fin|time:"H:i" }}</small>
-                </td>
-                <td>
-                    <div class="mb-1">
-                        <small class="text-muted fw-bold">En agenda:</small>
-                        {% for nombre in ev.confirmados %}
-                            <span class="badge bg-success">{{ nombre }}</span>
-                        {% empty %}
-                            <span class="text-muted small">Ninguno</span>
-                        {% endfor %}
-                    </div>
-                    {% if ev.eliminaron %}
-                    <div>
-                        <small class="text-muted fw-bold">Eliminaron:</small>
-                        {% for nombre in ev.eliminaron %}
-                            <span class="badge bg-danger">{{ nombre }}</span>
-                        {% endfor %}
-                    </div>
-                    {% endif %}
-                </td>
-                <td>
-                    {% if not ev.usuario_unido %}
-                    <form method="POST" class="d-inline">
-                        {% csrf_token %}
-                        <input type="hidden" name="accion" value="unirse_evento_grupal">
-                        <input type="hidden" name="titulo" value="{{ ev.titulo }}">
-                        <input type="hidden" name="descripcion" value="{{ ev.descripcion }}">
-                        <input type="hidden" name="tipo" value="{{ ev.tipo }}">
-                        <input type="hidden" name="es_recurrente" value="{{ ev.es_recurrente }}">
-                        <input type="hidden" name="fecha" value="{{ ev.fecha|date:'Y-m-d' }}">
-                        <input type="hidden" name="dia_semana" value="{{ ev.dia_semana }}">
-                        <input type="hidden" name="h_ini" value="{{ ev.hora_inicio|time:'H:i' }}">
-                        <input type="hidden" name="h_fin" value="{{ ev.hora_fin|time:'H:i' }}">
-                        <button type="submit" class="btn btn-success btn-sm mb-1">Sumarme</button>
-                    </form>
-                    {% endif %}
-
-                    {% if grupo.es_creador %}
-                    <button type="button" class="btn btn-warning btn-sm mb-1"
-                            onclick="document.getElementById('edit_ev_{{ forloop.counter }}').classList.toggle('d-none')">
-                        Editar
-                    </button>
-                    <form method="POST" class="d-inline" onsubmit="return confirm('¿Eliminar esta juntada del calendario de TODOS los integrantes?');">
-                        {% csrf_token %}
-                        <input type="hidden" name="accion" value="eliminar_evento_grupal">
-                        <input type="hidden" name="titulo" value="{{ ev.titulo }}">
-                        <input type="hidden" name="es_recurrente" value="{{ ev.es_recurrente }}">
-                        <input type="hidden" name="fecha" value="{{ ev.fecha|date:'Y-m-d' }}">
-                        <input type="hidden" name="dia_semana" value="{{ ev.dia_semana }}">
-                        <input type="hidden" name="h_ini" value="{{ ev.hora_inicio|time:'H:i' }}">
-                        <input type="hidden" name="h_fin" value="{{ ev.hora_fin|time:'H:i' }}">
-                        <button type="submit" class="btn btn-danger btn-sm mb-1">Eliminar</button>
-                    </form>
-                    {% elif ev.usuario_unido %}
-                    <span class="text-muted small">Confirmado</span>
-                    {% endif %}
-                </td>
-            </tr>
-
+            <!-- Agregar Miembro (Solo Creador) -->
             {% if grupo.es_creador %}
-            <tr id="edit_ev_{{ forloop.counter }}" class="d-none table-warning">
-                <td colspan="6">
-                    <form method="POST" class="row g-2 align-items-end">
-                        {% csrf_token %}
-                        <input type="hidden" name="accion" value="editar_evento_grupal">
-                        <input type="hidden" name="es_recurrente" value="{{ ev.es_recurrente }}">
-                        <input type="hidden" name="titulo_orig" value="{{ ev.titulo }}">
-                        <input type="hidden" name="fecha_orig" value="{{ ev.fecha|date:'Y-m-d' }}">
-                        <input type="hidden" name="dia_orig" value="{{ ev.dia_semana }}">
-                        <input type="hidden" name="h_ini_orig" value="{{ ev.hora_inicio|time:'H:i' }}">
-                        <input type="hidden" name="h_fin_orig" value="{{ ev.hora_fin|time:'H:i' }}">
-
-                        <div class="col-md-3">
-                            <label class="form-label small mb-0">Título</label>
-                            <input type="text" name="nuevo_titulo" class="form-control form-control-sm" value="{{ ev.titulo }}" required>
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label small mb-0">Tipo</label>
-                            <input type="text" name="nuevo_tipo" class="form-control form-control-sm" value="{{ ev.tipo }}">
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label small mb-0">Descripción</label>
-                            <input type="text" name="nueva_desc" class="form-control form-control-sm" value="{% if ev.descripcion != '-' %}{{ ev.descripcion }}{% endif %}">
-                        </div>
-                        {% if ev.es_recurrente == 1 %}
-                        <div class="col-md-2">
-                            <label class="form-label small mb-0">Día</label>
-                            <select name="nuevo_dia" class="form-select form-select-sm">
-                                <option value="1" {% if ev.dia_semana == 1 %}selected{% endif %}>Lunes</option>
-                                <option value="2" {% if ev.dia_semana == 2 %}selected{% endif %}>Martes</option>
-                                <option value="3" {% if ev.dia_semana == 3 %}selected{% endif %}>Miércoles</option>
-                                <option value="4" {% if ev.dia_semana == 4 %}selected{% endif %}>Jueves</option>
-                                <option value="5" {% if ev.dia_semana == 5 %}selected{% endif %}>Viernes</option>
-                                <option value="6" {% if ev.dia_semana == 6 %}selected{% endif %}>Sábado</option>
-                                <option value="7" {% if ev.dia_semana == 7 %}selected{% endif %}>Domingo</option>
-                            </select>
-                        </div>
-                        {% else %}
-                        <div class="col-md-2">
-                            <label class="form-label small mb-0">Fecha</label>
-                            <input type="date" name="nueva_fecha" class="form-control form-control-sm" value="{{ ev.fecha|date:'Y-m-d' }}" required>
-                        </div>
-                        {% endif %}
-                        <div class="col-md-1">
-                            <label class="form-label small mb-0">Inicio</label>
-                            <input type="time" name="nueva_h_ini" class="form-control form-control-sm" value="{{ ev.hora_inicio|time:'H:i' }}" required>
-                        </div>
-                        <div class="col-md-1">
-                            <label class="form-label small mb-0">Fin</label>
-                            <input type="time" name="nueva_h_fin" class="form-control form-control-sm" value="{{ ev.hora_fin|time:'H:i' }}" required>
-                        </div>
-                        <div class="col-md-1">
-                            <button type="submit" class="btn btn-success btn-sm w-100">Guardar</button>
-                        </div>
-                    </form>
-                </td>
-            </tr>
+            <div class="pt-2 border-top border-secondary">
+                <label class="form-label small fw-bold texto-turquesa">Agregar integrante por email</label>
+                <form method="POST" class="d-flex flex-column gap-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="agregar_miembro">
+                    <input type="email" name="email" class="form-control form-control-sm" placeholder="companera@mail.com" required>
+                    <button type="submit" class="btn btn-mural-turquoise btn-sm w-100">+ Agregar Miembro</button>
+                </form>
+            </div>
             {% endif %}
-            {% empty %}
-            <tr>
-                <td colspan="6" class="text-center text-muted">
-                    Todavía no hay juntadas agendadas para este grupo.
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</body>
-</html>
+        </div>
+    </div>
+
+    <!-- COLUMNA DERECHA: Administración del grupo y Juntadas Agendadas -->
+    <div class="col-lg-8">
+        {% if grupo.es_creador %}
+        <div class="card card-mural-blanca mb-4">
+            <div class="card-body p-4">
+                <h6 class="fw-bold mb-3 texto-oscuro">⚙️ Editar Datos del Grupo</h6>
+                <form method="POST" class="row g-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="editar_nombre">
+                    <div class="col-md-4">
+                        <input type="text" name="nombre" class="form-control" value="{{ grupo.nombre }}" required>
+                    </div>
+                    <div class="col-md-5">
+                        <input type="text" name="descripcion" class="form-control" value="{{ grupo.descripcion }}" placeholder="Descripción (opcional)">
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-mural-naranja w-100">Guardar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="card card-mural-blanca">
+            <div class="card-body p-4">
+                <h5 class="fw-bold mb-3 texto-oscuro">📅 Juntadas Agendadas ({{ eventos_grupo|length }})</h5>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Juntada</th>
+                                <th>Fecha y Horario</th>
+                                <th>Asistencia</th>
+                                <th class="text-end" style="width: 175px;">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ev in eventos_grupo %}
+                            <tr>
+                                <td>
+                                    <div class="fw-bold texto-oscuro">{{ ev.titulo }}</div>
+                                    <span class="badge bg-secondary">{{ ev.tipo }}</span>
+                                    {% if ev.descripcion and ev.descripcion != '-' %}
+                                        <div class="text-muted small mt-1">{{ ev.descripcion }}</div>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if ev.es_recurrente == 1 %}
+                                        <span class="badge badge-verde mb-1">Todos los {{ ev.dia_nombre }}</span><br>
+                                    {% else %}
+                                        <span class="fw-semibold">{{ ev.fecha|date:"d/m/Y" }}</span><br>
+                                    {% endif %}
+                                    <small class="text-muted">{{ ev.hora_inicio|time:"H:i" }} a {{ ev.hora_fin|time:"H:i" }}</small>
+                                </td>
+                                <td>
+                                    <div class="mb-1">
+                                        <small class="text-muted fw-bold">En agenda:</small>
+                                        {% for nombre in ev.confirmados %}
+                                            <span class="badge badge-verde">{{ nombre }}</span>
+                                        {% empty %}
+                                            <span class="text-muted small">Ninguno</span>
+                                        {% endfor %}
+                                    </div>
+                                    {% if ev.eliminaron %}
+                                    <div>
+                                        <small class="text-muted fw-bold">Eliminaron:</small>
+                                        {% for nombre in ev.eliminaron %}
+                                            <span class="badge bg-danger">{{ nombre }}</span>
+                                        {% endfor %}
+                                    </div>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">
+                                    {% if not ev.usuario_unido %}
+                                    <form method="POST" class="d-inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="accion" value="unirse_evento_grupal">
+                                        <input type="hidden" name="titulo" value="{{ ev.titulo }}">
+                                        <input type="hidden" name="descripcion" value="{{ ev.descripcion }}">
+                                        <input type="hidden" name="tipo" value="{{ ev.tipo }}">
+                                        <input type="hidden" name="es_recurrente" value="{{ ev.es_recurrente }}">
+                                        <input type="hidden" name="fecha" value="{{ ev.fecha|date:'Y-m-d' }}">
+                                        <input type="hidden" name="dia_semana" value="{{ ev.dia_semana }}">
+                                        <input type="hidden" name="h_ini" value="{{ ev.hora_inicio|time:'H:i' }}">
+                                        <input type="hidden" name="h_fin" value="{{ ev.hora_fin|time:'H:i' }}">
+                                        <button type="submit" class="btn btn-mural-turquoise btn-sm py-1 px-2 mb-1">Sumarme</button>
+                                    </form>
+                                    {% endif %}
+
+                                    {% if grupo.es_creador %}
+                                    <button type="button" class="btn btn-mural-naranja btn-sm py-1 px-2 mb-1"
+                                            onclick="document.getElementById('edit_ev_{{ forloop.counter }}').classList.toggle('d-none')">
+                                        Editar
+                                    </button>
+                                    <form method="POST" class="d-inline" onsubmit="return confirm('¿Eliminar esta juntada del calendario de TODOS los integrantes?');">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="accion" value="eliminar_evento_grupal">
+                                        <input type="hidden" name="titulo" value="{{ ev.titulo }}">
+                                        <input type="hidden" name="es_recurrente" value="{{ ev.es_recurrente }}">
+                                        <input type="hidden" name="fecha" value="{{ ev.fecha|date:'Y-m-d' }}">
+                                        <input type="hidden" name="dia_semana" value="{{ ev.dia_semana }}">
+                                        <input type="hidden" name="h_ini" value="{{ ev.hora_inicio|time:'H:i' }}">
+                                        <input type="hidden" name="h_fin" value="{{ ev.hora_fin|time:'H:i' }}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm py-1 px-2 mb-1">Eliminar</button>
+                                    </form>
+                                    {% elif ev.usuario_unido %}
+                                    <span class="badge badge-verde">Confirmado</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+
+                            {% if grupo.es_creador %}
+                            <tr id="edit_ev_{{ forloop.counter }}" class="d-none table-warning">
+                                <td colspan="4">
+                                    <form method="POST" class="row g-2 align-items-end">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="accion" value="editar_evento_grupal">
+                                        <input type="hidden" name="es_recurrente" value="{{ ev.es_recurrente }}">
+                                        <input type="hidden" name="titulo_orig" value="{{ ev.titulo }}">
+                                        <input type="hidden" name="fecha_orig" value="{{ ev.fecha|date:'Y-m-d' }}">
+                                        <input type="hidden" name="dia_orig" value="{{ ev.dia_semana }}">
+                                        <input type="hidden" name="h_ini_orig" value="{{ ev.hora_inicio|time:'H:i' }}">
+                                        <input type="hidden" name="h_fin_orig" value="{{ ev.hora_fin|time:'H:i' }}">
+
+                                        <div class="col-md-3">
+                                            <label class="form-label small mb-0">Título</label>
+                                            <input type="text" name="nuevo_titulo" class="form-control form-control-sm" value="{{ ev.titulo }}" required>
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="form-label small mb-0">Tipo</label>
+                                            <input type="text" name="nuevo_tipo" class="form-control form-control-sm" value="{{ ev.tipo }}">
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="form-label small mb-0">Descripción</label>
+                                            <input type="text" name="nueva_desc" class="form-control form-control-sm" value="{% if ev.descripcion != '-' %}{{ ev.descripcion }}{% endif %}">
+                                        </div>
+                                        {% if ev.es_recurrente == 1 %}
+                                        <div class="col-md-2">
+                                            <label class="form-label small mb-0">Día</label>
+                                            <select name="nuevo_dia" class="form-select form-select-sm">
+                                                <option value="1" {% if ev.dia_semana == 1 %}selected{% endif %}>Lunes</option>
+                                                <option value="2" {% if ev.dia_semana == 2 %}selected{% endif %}>Martes</option>
+                                                <option value="3" {% if ev.dia_semana == 3 %}selected{% endif %}>Miércoles</option>
+                                                <option value="4" {% if ev.dia_semana == 4 %}selected{% endif %}>Jueves</option>
+                                                <option value="5" {% if ev.dia_semana == 5 %}selected{% endif %}>Viernes</option>
+                                                <option value="6" {% if ev.dia_semana == 6 %}selected{% endif %}>Sábado</option>
+                                                <option value="7" {% if ev.dia_semana == 7 %}selected{% endif %}>Domingo</option>
+                                            </select>
+                                        </div>
+                                        {% else %}
+                                        <div class="col-md-2">
+                                            <label class="form-label small mb-0">Fecha</label>
+                                            <input type="date" name="nueva_fecha" class="form-control form-control-sm" value="{{ ev.fecha|date:'Y-m-d' }}" required>
+                                        </div>
+                                        {% endif %}
+                                        <div class="col-md-1">
+                                            <label class="form-label small mb-0">Inicio</label>
+                                            <input type="time" name="nueva_h_ini" class="form-control form-control-sm" value="{{ ev.hora_inicio|time:'H:i' }}" required>
+                                        </div>
+                                        <div class="col-md-1">
+                                            <label class="form-label small mb-0">Fin</label>
+                                            <input type="time" name="nueva_h_fin" class="form-control form-control-sm" value="{{ ev.hora_fin|time:'H:i' }}" required>
+                                        </div>
+                                        <div class="col-md-1">
+                                            <button type="submit" class="btn btn-mural-turquoise btn-sm w-100 py-1">OK</button>
+                                        </div>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endif %}
+                            {% empty %}
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-4">
+                                    Todavía no hay juntadas agendadas para este grupo.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

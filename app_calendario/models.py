@@ -1,0 +1,1 @@
+# Las tablas y consultas a MySQL se gestionan directamente desde la capa app_calendario/services/

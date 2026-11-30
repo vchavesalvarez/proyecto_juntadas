@@ -1,15 +1,9 @@
 from django.urls import path
-from .views.home_views import index
 from app_calendario.views.auth_views import registro_view, login_view, logout_view, dashboard_view
 from app_calendario.views.evento_views import calendario_view, editar_evento_view, eliminar_evento_view
 from app_calendario.views.grupo_views import (
     grupos_view, detalle_grupo_view, quitar_miembro_view, eliminar_grupo_view, disponibilidad_grupo_view
 )
-
-
-urlpatterns = [
-    path('', index, name='home'),
-]
 
 urlpatterns = [
     path('', login_view, name='login'),

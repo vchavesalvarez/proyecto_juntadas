@@ -1,180 +1,243 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>Disponibilidad - {{ grupo.nombre }}</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="container mt-4" style="max-width: 900px;">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2>Horarios Libres: {{ grupo.nombre }}</h2>
-        <div class="d-flex gap-2">
-            <a href="{% url 'calendario' %}" class="btn btn-outline-primary btn-sm">Mi Calendario</a>
-            <a href="{% url 'detalle_grupo' grupo.id_grupo %}" class="btn btn-outline-secondary btn-sm">Volver al Grupo</a>
-        </div>
+<!-- Hereda la estructura general (barra superior, menú lateral y estilos) de base.html -->
+{% extends 'app_calendario/base.html' %}
+{% block title %}Coincidencias - {{ grupo.nombre }}{% endblock %} <!-- Sobreescribe el título de la pestaña del navegador usando el nombre dinámico del grupo -->
+{% block content %} <!--Todo lo que está dentro de este bloque se incorpora en el área principal de base.html -->
+
+<!--Encabezado superior de la pantalla con título y botones de navegación -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-1 texto-oscuro">COINCIDENCIAS ENCONTRADAS</h3>
+        <p class="text-muted mb-0">Buscá franjas horarias libres en común para <strong>{{ grupo.nombre }}</strong>.</p> <!--Se imprime el nombre del grupo-->
     </div>
+    <div class="d-flex gap-2">
+        {# Enlaces internos resueltos con el 'name' definido en urls.py; el segundo pasa el ID del grupo como parámetro #}
+        <a href="{% url 'calendario' %}" class="btn btn-outline-secondary btn-sm">Mi Calendario</a>
+        <a href="{% url 'detalle_grupo' grupo.id_grupo %}" class="btn btn-mural-naranja btn-sm">Volver al Grupo</a>
+    </div>
+</div>
 
-    {% if mensaje_exito %}<div class="alert alert-success">{{ mensaje_exito }}</div>{% endif %}
-    {% if mensaje_error %}<div class="alert alert-danger">{{ mensaje_error }}</div>{% endif %}
+{% if mensaje_exito %}
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        {{ mensaje_exito }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+{% endif %}
 
-    <div class="card mb-4">
-        <div class="card-header fw-bold">1. Filtrar Rango de Búsqueda</div>
-        <div class="card-body">
-            <form method="POST" class="row g-3 align-items-end">
+{% if mensaje_error %}
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        {{ mensaje_error }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+{% endif %}
+
+<div class="row g-4">
+    <!--COLUMNA IZQUIERDA OSCURA: Filtro de búsqueda de horarios libres-->      
+    <div class="col-lg-4">
+        <div class="panel-oscuro shadow-sm">
+            <div class="mb-3 pb-2 border-bottom border-secondary">
+                <small class="text-light opacity-75 d-block">Grupo</small>
+                <div class="panel-oscuro-item mt-1 fw-bold"> 
+                    {{ grupo.nombre }}
+                </div>
+            </div>
+
+            <!--Primer formulario: envía los parámetros para calcular huecos libres -->
+            <form method="POST" class="d-flex flex-column gap-3">
+                <!--Token obligatorio de seguridad de Django -->
                 {% csrf_token %}
                 <input type="hidden" name="accion" value="calcular">
-                <div class="col-md-3">
-                    <label class="form-label">Desde fecha</label>
-                    <input type="date" name="fecha_desde" class="form-control" value="{{ fecha_desde }}" required>
+
+                <div>
+                    <label class="form-label small fw-bold texto-turquesa mb-1">Rango de Fechas</label>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <small class="text-light opacity-75">Desde</small>
+                            <input type="date" name="fecha_desde" class="form-control form-control-sm" value="{{ fecha_desde }}" required>
+                        </div>
+                        <div class="col-6">
+                            <small class="text-light opacity-75">Hasta</small>
+                            <input type="date" name="fecha_hasta" class="form-control form-control-sm" value="{{ fecha_hasta }}" required>
+                        </div>
+                    </div>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label">Hasta fecha</label>
-                    <input type="date" name="fecha_hasta" class="form-control" value="{{ fecha_hasta }}" required>
+
+                <div>
+                    <label class="form-label small fw-bold texto-turquesa mb-1">Franja Horaria del Día</label>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <small class="text-light opacity-75">Desde hora</small>
+                            <input type="time" name="hora_min" class="form-control form-control-sm" value="{{ hora_min }}" required>
+                        </div>
+                        <div class="col-6">
+                            <small class="text-light opacity-75">Hasta hora</small>
+                            <input type="time" name="hora_max" class="form-control form-control-sm" value="{{ hora_max }}" required>
+                        </div>
+                    </div>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label">Desde hora</label>
-                    <input type="time" name="hora_min" class="form-control" value="{{ hora_min }}" required>
+
+                <div>
+                    <label class="form-label small fw-bold texto-turquesa mb-1">Duración mínima (minutos)</label>
+                    <input type="number" name="duracion_min" min="0" step="15" class="form-control form-control-sm" value="{{ duracion_min }}">
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label">Hasta hora</label>
-                    <input type="time" name="hora_max" class="form-control" value="{{ hora_max }}" required>
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label">Mín. minutos</label>
-                    <input type="number" name="duracion_min" min="0" step="15" class="form-control" value="{{ duracion_min }}">
-                </div>
-                <div class="col-12">
-                    <button type="submit" class="btn btn-success">Calcular Horarios Coincidentes</button>
-                </div>
+
+                <button type="submit" class="btn btn-mural-turquoise w-100 mt-2">
+                    Buscar Horarios Libres
+                </button>
             </form>
         </div>
     </div>
 
-    {% if resultados %}
-    <table class="table table-bordered mb-4">
-        <thead class="table-light">
-            <tr>
-                <th style="width: 22%;">Día y Fecha</th>
-                <th>Franjas Horarias en las que TODOS están libres</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for dia in resultados %}
-            <tr>
-                <td><strong>{{ dia.dia_semana }}</strong><br><span class="text-muted">{{ dia.fecha }}</span></td>
-                <td>
-                    {% for f in dia.franjas_libres %}
-                        <button type="button"
-                                class="btn btn-sm btn-success me-2 mb-1"
-                                onclick="completarJuntada('{{ dia.fecha_iso }}', '{{ f.inicio }}', '{{ f.fin }}')">
-                            {{ f.inicio }} a {{ f.fin }} ({{ f.duracion_min }} min) — Elegir
-                        </button>
-                    {% empty %}
-                        <span class="text-danger">Sin horarios coincidentes disponibles este día.</span>
+    <!--COLUMNA DERECHA: Bloques verdes de resultados + Formulario para agendar -->
+    <div class="col-lg-8">
+        {% if resultados %}
+        <div class="card card-mural-blanca mb-4">
+            <div class="card-body p-4">
+                <h5 class="fw-bold mb-3 texto-oscuro"> Horarios Libres Coincidentes</h5>
+                <p class="text-muted small mb-3">Hacé clic en un bloque verde para autocompletar el formulario de abajo y agendar la juntada.</p>
+
+                <div class="d-flex flex-column gap-3">
+                    {# Bucle de Django: recorre cada día evaluado en la lista 'resultados' #}
+                    {% for dia in resultados %}
+                    <div class="p-3 rounded border bg-light">
+                        <div class="fw-bold texto-oscuro mb-2">
+                            📅 {{ dia.dia_semana }} <span class="text-muted fw-normal">({{ dia.fecha }})</span>
+                        </div>
+                        <div class="row g-2">
+                            {% for f in dia.franjas_libres %}
+                            <div class="col-md-4 col-sm-6">
+                                <button type="button"
+                                        class="bloque-coincidencia border-0 w-100 text-start shadow-sm"
+                                        onclick="completarJuntada('{{ dia.fecha_iso }}', '{{ f.inicio }}', '{{ f.fin }}')">
+                                    <div class="small">✔ Bloque Libre</div>
+                                    <div class="fs-6 fw-bold">{{ f.inicio }} - {{ f.fin }} hs</div>
+                                    <div class="small opacity-75">{{ f.duracion_min }} min · Todos disponibles</div>
+                                </button>
+                            </div>
+                            {% empty %}
+                            <div class="col-12">
+                                <span class="text-danger small">Sin horarios coincidentes disponibles este día.</span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
                     {% endfor %}
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
 
-    <div class="card mb-5">
-        <div class="card-header fw-bold">2. Agendar Juntada para Todos los Miembros</div>
-        <div class="card-body">
-            <form method="POST" class="row g-3 align-items-end">
-                {% csrf_token %}
-                <input type="hidden" name="accion" value="agendar">
-                <div class="col-md-4">
-                    <label class="form-label">Título del evento</label>
-                    <input type="text" name="titulo" class="form-control" placeholder="Ej: Reunión avance TP" required>
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label">Tipo</label>
-                    <select name="tipo" class="form-select">
-                        <option value="Reunión">Reunión</option>
-                        <option value="Estudio">Estudio</option>
-                        <option value="Trabajo">Trabajo</option>
-                        <option value="Personal">Personal</option>
-                        <option value="Otro">Otro</option>
-                    </select>
-                </div>
-                <div class="col-md-5">
-                    <label class="form-label">Descripción (opcional)</label>
-                    <input type="text" name="descripcion" class="form-control" placeholder="Ej: Link de Meet o aula">
-                </div>
+        <!--Segundo formulario: guarda definitivamente el evento grupal en la base de datos-->
+        <div class="card card-mural-blanca">
+            <div class="card-body p-4">
+                <h5 class="fw-bold mb-3 pb-2 border-bottom texto-oscuro">📌 Agendar Juntada para Todos los Miembros</h5>
 
-                <div class="col-md-3">
-                    <label class="form-label">Frecuencia</label>
-                    <select id="es_recurrente" name="es_recurrente" class="form-select" onchange="alternarFrecuencia()">
-                        <option value="0">Puntual (fecha única)</option>
-                        <option value="1">Recurrente (semanal)</option>
-                    </select>
-                </div>
+                <form method="POST" class="row g-3 align-items-end">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="agendar">
 
-                <div class="col-md-3" id="grupo_fecha">
-                    <label class="form-label">Fecha</label>
-                    <input type="date" id="fecha_evento" name="fecha_evento" class="form-control" required>
-                </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold texto-oscuro">Título del evento*</label>
+                        <input type="text" name="titulo" class="form-control" placeholder="Ej: Reunión avance TP" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold texto-oscuro">Tipo</label>
+                        <select name="tipo" class="form-select">
+                            <option value="Reunión">Reunión</option>
+                            <option value="Estudio">Estudio</option>
+                            <option value="Trabajo">Trabajo</option>
+                            <option value="Personal">Personal</option>
+                            <option value="Otro">Otro</option>
+                        </select>
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold texto-oscuro">Descripción (opcional)</label>
+                        <input type="text" name="descripcion" class="form-control" placeholder="Ej: Link de Meet o aula">
+                    </div>
 
-                <div class="col-md-3 d-none" id="grupo_dia">
-                    <label class="form-label">Día de la semana</label>
-                    <select id="dia_semana" name="dia_semana" class="form-select">
-                        <option value="1">Lunes</option>
-                        <option value="2">Martes</option>
-                        <option value="3">Miércoles</option>
-                        <option value="4">Jueves</option>
-                        <option value="5">Viernes</option>
-                        <option value="6">Sábado</option>
-                        <option value="7">Domingo</option>
-                    </select>
-                </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold texto-oscuro">Frecuencia</label>
+                        <select id="es_recurrente" name="es_recurrente" class="form-select" onchange="alternarFrecuencia()">
+                            <option value="0">Puntual (fecha única)</option>
+                            <option value="1">Recurrente (semanal)</option>
+                        </select>
+                    </div>
 
-                <div class="col-md-2">
-                    <label class="form-label">Hora inicio</label>
-                    <input type="time" id="hora_inicio" name="hora_inicio" class="form-control" required>
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label">Hora fin</label>
-                    <input type="time" id="hora_fin" name="hora_fin" class="form-control" required>
-                </div>
-                <div class="col-md-2">
-                    <button type="submit" class="btn btn-primary w-100">Crear</button>
-                </div>
-            </form>
+                    <div class="col-md-4" id="grupo_fecha">
+                        <label class="form-label fw-semibold texto-oscuro">Fecha*</label>
+                        <input type="date" id="fecha_evento" name="fecha_evento" class="form-control" required>
+                    </div>
+
+                    <div class="col-md-4 d-none" id="grupo_dia">
+                        <label class="form-label fw-semibold texto-oscuro">Día de la semana</label>
+                        <select id="dia_semana" name="dia_semana" class="form-select">
+                            <option value="1">Lunes</option>
+                            <option value="2">Martes</option>
+                            <option value="3">Miércoles</option>
+                            <option value="4">Jueves</option>
+                            <option value="5">Viernes</option>
+                            <option value="6">Sábado</option>
+                            <option value="7">Domingo</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold texto-oscuro">Hora inicio*</label>
+                        <input type="time" id="hora_inicio" name="hora_inicio" class="form-control" required>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold texto-oscuro">Hora fin*</label>
+                        <input type="time" id="hora_fin" name="hora_fin" class="form-control" required>
+                    </div>
+
+                    <div class="col-12 d-flex justify-content-end mt-3">
+                        <button type="submit" class="btn btn-mural-naranja px-5">Guardar Evento</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
+</div>
 
-    <script>
-        function alternarFrecuencia() {
-            const esRec = document.getElementById('es_recurrente').value === '1';
-            const grupoFecha = document.getElementById('grupo_fecha');
-            const inputFecha = document.getElementById('fecha_evento');
-            const grupoDia = document.getElementById('grupo_dia');
+<!-- Interactividad con JAVASCRIPT -->
+<script>
+    // Alterna dinámicamente entre el input de Fecha única y el selector de Día semanal
+    function alternarFrecuencia() {
+        const esRec = document.getElementById('es_recurrente').value === '1';
+        const grupoFecha = document.getElementById('grupo_fecha');
+        const inputFecha = document.getElementById('fecha_evento');
+        const grupoDia = document.getElementById('grupo_dia');
 
-            if (esRec) {
-                grupoFecha.classList.add('d-none');
-                inputFecha.required = false;
-                grupoDia.classList.remove('d-none');
-            } else {
-                grupoFecha.classList.remove('d-none');
-                inputFecha.required = true;
-                grupoDia.classList.add('d-none');
-            }
+        if (esRec) {
+            // Si es recurrente: oculta fecha, le saca obligatoriedad (required) y muestra día de la semana
+            grupoFecha.classList.add('d-none');
+            inputFecha.required = false;
+            grupoDia.classList.remove('d-none');
+        } else {
+            // Si es puntual: muestra fecha, la vuelve obligatoria y oculta día de la semana
+            grupoFecha.classList.remove('d-none');
+            inputFecha.required = true;
+            grupoDia.classList.add('d-none');
+        }
+    }
+
+    // Rellena automáticamente el formulario de abajo cuando el usuario hace clic en un bloque verde
+    function completarJuntada(fechaIso, inicio, fin) {
+        const inputFecha = document.getElementById('fecha_evento');
+        inputFecha.value = fechaIso;
+        // Si Flatpickr está activo en ese input, sincroniza también su calendario visual
+        if (inputFecha._flatpickr) {
+            inputFecha._flatpickr.setDate(fechaIso, true);
         }
 
-        function completarJuntada(fechaIso, inicio, fin) {
-            document.getElementById('fecha_evento').value = fechaIso;
-            document.getElementById('hora_inicio').value = inicio;
-            document.getElementById('hora_fin').value = fin;
+        document.getElementById('hora_inicio').value = inicio;
+        document.getElementById('hora_fin').value = fin;
 
-            // Calcular día ISO (1=Lunes ... 7=Domingo) a partir de YYYY-MM-DD
-            const partes = fechaIso.split('-');
-            const fechaObj = new Date(partes[0], partes[1] - 1, partes[2]);
-            let diaIso = fechaObj.getDay();
-            if (diaIso === 0) diaIso = 7;
-            document.getElementById('dia_semana').value = diaIso;
-        }
-    </script>
-</body>
-</html>
+        // Convierte la fecha YYYY-MM-DD al número de día ISO (1=Lunes ... 7=Domingo) por si elige modo recurrente
+        const partes = fechaIso.split('-');
+        const fechaObj = new Date(partes[0], partes[1] - 1, partes[2]);
+        let diaIso = fechaObj.getDay(); // En JS getDay() devuelve 0 para Domingo
+        if (diaIso === 0) diaIso = 7;    // Lo convertimos a 7 para coincidir con el formato de Python
+        document.getElementById('dia_semana').value = diaIso;
+    }
+</script>
+{% endblock %}

@@ -25,7 +25,6 @@
 {% endif %}
 
 <!-- Calendario Visual Interactivo (TIPO GOOGLE CALENDAR) -->
-
 <div class="card card-mural-blanca mb-4">
     <div class="card-body p-4">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
@@ -44,7 +43,6 @@
     </div>
 </div>
 
-
 <!-- Formulario de ALTA -->
 <div class="card card-mural-blanca mb-4">
     <div class="card-body p-4">
@@ -52,7 +50,7 @@
             <h5 class="fw-bold mb-0 texto-oscuro">+ Nuevo Evento</h5>
         </div>
 
-        <form method="POST" action="{% url 'calendario' %}" class="row g-3">
+        <form method="POST" action="{% url 'calendario' %}" class="row g-3" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
             {% csrf_token %}
             <div class="col-md-4">
                 <label class="form-label fw-semibold texto-oscuro">Título*</label>
@@ -60,14 +58,14 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label fw-semibold texto-oscuro">Frecuencia*</label>
-                <select name="es_recurrente" class="form-select">
+                <select id="select_frecuencia" name="es_recurrente" class="form-select" onchange="actualizarCamposFrecuencia()">
                     <option value="1">Semanal</option>
                     <option value="0">Única vez</option>
                 </select>
             </div>
             <div class="col-md-3">
                 <label class="form-label fw-semibold texto-oscuro">Día (si es semanal)</label>
-                <select name="dia_semana" class="form-select"> <!-- Formulario de selección de día -->
+                <select id="select_dia_semana" name="dia_semana" class="form-select">
                     <option value="">-- Elegir día --</option>
                     <option value="1">Lunes</option>
                     <option value="2">Martes</option>
@@ -80,7 +78,7 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label fw-semibold texto-oscuro">Fecha (si es única vez)</label>
-                <input type="date" name="fecha_especifica" class="form-control"> <!--Calendario desplegable -->
+                <input type="date" id="input_fecha_esp" name="fecha_especifica" class="form-control" disabled>
             </div>
 
             <div class="col-md-2">
@@ -113,7 +111,6 @@
         </form>
     </div>
 </div>
-
 
 <!-- Tabla de Consulta -->
 <div class="card card-mural-blanca">
@@ -176,7 +173,6 @@
 </div>
 
 <!-- Detalle al hacer clic en un bloque -->
-
 <div class="modal fade" id="modalDetalleEvento" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow" style="border-radius: 16px;">
@@ -275,13 +271,13 @@
 
                     return Object.assign(baseEvento, {
                         daysOfWeek: [diaFC],
-                        startTime: "{{ e.hora_inicio }}",
-                        endTime: "{{ e.hora_fin }}"
+                        startTime: "{{ e.hora_inicio|time:'H:i:s'|default:e.hora_inicio }}",
+                        endTime: "{{ e.hora_fin|time:'H:i:s'|default:e.hora_fin }}"
                     });
                 } else {
                     return Object.assign(baseEvento, {
-                        start: "{{ e.fecha_especifica }}T{{ e.hora_inicio }}",
-                        end: "{{ e.fecha_especifica }}T{{ e.hora_fin }}"
+                        start: "{{ e.fecha_especifica|date:'Y-m-d'|default:e.fecha_especifica }}T{{ e.hora_inicio|time:'H:i:s'|default:e.hora_inicio }}",
+                        end: "{{ e.fecha_especifica|date:'Y-m-d'|default:e.fecha_especifica }}T{{ e.hora_fin|time:'H:i:s'|default:e.hora_fin }}"
                     });
                 }
             })(),
@@ -330,5 +326,4 @@
         calendar.render();
     });
 </script>
-
 {% endblock %}

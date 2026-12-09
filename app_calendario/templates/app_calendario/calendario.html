@@ -2,6 +2,8 @@
 {% block title %}Mi Calendario - Proyecto Juntadas{% endblock %}
 
 {% block content %}
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" rel="stylesheet"> <!--Estilos para el Fullcalendar-->
+
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h3 class="fw-bold mb-1 texto-oscuro">📅 Calendario de {{ nombre_usuario }}</h3>
@@ -21,6 +23,27 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
 {% endif %}
+
+<!-- Calendario Visual Interactivo (TIPO GOOGLE CALENDAR) -->
+
+<div class="card card-mural-blanca mb-4">
+    <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
+            <h5 class="fw-bold mb-0 texto-oscuro">🗓️ Vista Semanal y Mensual</h5>
+            <!-- Leyenda rápida de colores por categoría -->
+            <div class="d-flex flex-wrap gap-2 small fw-semibold">
+                <span class="badge px-2 py-1" style="background-color: #161B33; color: #FFF;">Cursada</span>
+                <span class="badge px-2 py-1" style="background-color: #38B2AC; color: #1A202C;">Trabajo</span>
+                <span class="badge px-2 py-1" style="background-color: #FF8A65; color: #1A202C;">Reunión / Grupal</span>
+                <span class="badge px-2 py-1" style="background-color: #48BB78; color: #1A202C;">Deporte</span>
+                <span class="badge px-2 py-1" style="background-color: #805AD5; color: #FFF;">Personal / Otro</span>
+            </div>
+        </div>
+
+        <div id="calendar"></div>
+    </div>
+</div>
+
 
 <!-- Formulario de ALTA -->
 <div class="card card-mural-blanca mb-4">
@@ -91,6 +114,7 @@
     </div>
 </div>
 
+
 <!-- Tabla de Consulta -->
 <div class="card card-mural-blanca">
     <div class="card-body p-4">
@@ -150,4 +174,161 @@
         </div>
     </div>
 </div>
+
+<!-- Detalle al hacer clic en un bloque -->
+
+<div class="modal fade" id="modalDetalleEvento" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow" style="border-radius: 16px;">
+            <div class="modal-header text-white" style="background-color: var(--sidebar-oscuro); border-radius: 16px 16px 0 0;">
+                <h5 class="modal-title fw-bold" id="modalTitulo">Detalle del Evento</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="mb-2"><strong>Categoría:</strong> <span id="modalTipo">-</span></p>
+                <p class="mb-2"><strong>Frecuencia:</strong> <span id="modalFrecuencia">-</span></p>
+                <p class="mb-2"><strong>Horario:</strong> <span id="modalHorario">-</span></p>
+                <p class="mb-0"><strong>Descripción:</strong> <span id="modalDescripcion" class="text-muted">-</span></p>
+            </div>
+            <div class="modal-footer border-0 pt-0 px-4 pb-4 d-flex justify-content-between">
+                <form id="modalFormEliminar" method="POST" action="" onsubmit="return confirm('¿Seguro que querés eliminar este evento?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-sm px-3">Eliminar</button>
+                </form>
+                <div class="d-flex gap-2">
+                    <a id="modalBtnEditar" href="#" class="btn btn-mural-turquoise btn-sm px-3">Editar</a>
+                    <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Librería FullCalendar en español -->
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.15/locales/es.global.min.js"></script>
+
+<script>
+    // Habilita o deshabilita Día vs Fecha según la frecuencia elegida en "+ Nuevo Evento"
+    function actualizarCamposFrecuencia() {
+        const esSemanal = document.getElementById('select_frecuencia').value === '1';
+        const selectDia = document.getElementById('select_dia_semana');
+        const inputFecha = document.getElementById('input_fecha_esp');
+
+        if (esSemanal) {
+            selectDia.disabled = false;
+            inputFecha.disabled = true;
+            inputFecha.value = '';
+            if (inputFecha._flatpickr) inputFecha._flatpickr.clear();
+        } else {
+            selectDia.disabled = true;
+            selectDia.value = '';
+            inputFecha.disabled = false;
+        }
+    }
+
+    // Devuelve los colores de fondo y texto según la categoría del evento
+    function obtenerColorCategoria(tipo) {
+        switch ((tipo || '').trim()) {
+            case 'Cursada':
+                return { bg: '#161B33', text: '#FFFFFF' };
+            case 'Trabajo':
+                return { bg: '#38B2AC', text: '#1A202C' };
+            case 'Reunión':
+            case 'Estudio':
+                return { bg: '#FF8A65', text: '#1A202C' };
+            case 'Deporte':
+                return { bg: '#48BB78', text: '#1A202C' };
+            default:
+                return { bg: '#805AD5', text: '#FFFFFF' };
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        // Construimos el arreglo de eventos desde la variable 'eventos' enviada por Django
+        const eventosCalendario = [
+            {% for e in eventos %}
+            (function () {
+                const colores = obtenerColorCategoria("{{ e.tipo|default:''|escapejs }}");
+                const esRecurrente = {{ e.es_recurrente }} === 1;
+
+                const baseEvento = {
+                    id: "{{ e.id_evento }}",
+                    title: "{{ e.titulo|escapejs }}",
+                    backgroundColor: colores.bg,
+                    borderColor: colores.bg,
+                    textColor: colores.text,
+                    extendedProps: {
+                        tipo: "{{ e.tipo|default:'Sin categoría'|escapejs }}",
+                        descripcion: "{{ e.descripcion|default:'Sin descripción'|escapejs }}",
+                        frecuencia: esRecurrente ? "Semanal ({{ e.nombre_dia|escapejs }})" : "Puntual ({{ e.fecha_especifica|escapejs }})",
+                        horario: "{{ e.hora_inicio }} - {{ e.hora_fin }} hs",
+                        urlEditar: "{% url 'editar_evento' e.id_evento %}",
+                        urlEliminar: "{% url 'eliminar_evento' e.id_evento %}"
+                    }
+                };
+
+                if (esRecurrente) {
+                    // En Python: 1=Lunes ... 7=Domingo. En FullCalendar: 0=Domingo, 1=Lunes ... 6=Sábado
+                    const diaPython = parseInt("{{ e.dia_semana|default:'1' }}", 10);
+                    const diaFC = diaPython === 7 ? 0 : diaPython;
+
+                    return Object.assign(baseEvento, {
+                        daysOfWeek: [diaFC],
+                        startTime: "{{ e.hora_inicio }}",
+                        endTime: "{{ e.hora_fin }}"
+                    });
+                } else {
+                    return Object.assign(baseEvento, {
+                        start: "{{ e.fecha_especifica }}T{{ e.hora_inicio }}",
+                        end: "{{ e.fecha_especifica }}T{{ e.hora_fin }}"
+                    });
+                }
+            })(),
+            {% endfor %}
+        ];
+
+        const calendarEl = document.getElementById('calendar');
+        const calendar = new FullCalendar.Calendar(calendarEl, {
+            locale: 'es',
+            initialView: 'timeGridWeek',
+            firstDay: 1, // La semana empieza el Lunes
+            allDaySlot: false,
+            slotMinTime: '07:00:00',
+            slotMaxTime: '23:30:00',
+            height: 'auto',
+            nowIndicator: true,
+            headerToolbar: {
+                left: 'prev,next today',
+                center: 'title',
+                right: 'timeGridWeek,dayGridMonth,listWeek'
+            },
+            buttonText: {
+                today: 'Hoy',
+                month: 'Mes',
+                week: 'Semana',
+                list: 'Agenda'
+            },
+            events: eventosCalendario,
+
+            // Al hacer clic en un bloque del calendario, abre el modal con sus detalles y acciones
+            eventClick: function (info) {
+                const props = info.event.extendedProps;
+                document.getElementById('modalTitulo').textContent = info.event.title;
+                document.getElementById('modalTipo').textContent = props.tipo;
+                document.getElementById('modalFrecuencia').textContent = props.frecuencia;
+                document.getElementById('modalHorario').textContent = props.horario;
+                document.getElementById('modalDescripcion').textContent = props.descripcion;
+                document.getElementById('modalBtnEditar').href = props.urlEditar;
+                document.getElementById('modalFormEliminar').action = props.urlEliminar;
+
+                const modal = new bootstrap.Modal(document.getElementById('modalDetalleEvento'));
+                modal.show();
+            }
+        });
+
+        calendar.render();
+    });
+</script>
+
 {% endblock %}

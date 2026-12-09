@@ -50,7 +50,7 @@ def login_view(request): # Si envió el formulario de inicio de sesión
                 'mensaje_error': mensaje,
                 'email': email
                 })
-
+    request.session.flush()
     return render(request, 'app_calendario/login.html')
 
 def logout_view(request):

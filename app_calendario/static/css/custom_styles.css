@@ -177,3 +177,95 @@ body {
 .texto-turquesa {
     color: var(--topbar-turquesa);
 }
+
+
+/* ========================
+   CALENDARIO INTERACTIVO 
+   ======================== */
+#calendar {
+    min-height: 620px;
+    font-size: 0.9rem;
+}
+
+.fc .fc-toolbar-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--sidebar-oscuro);
+    text-transform: capitalize;
+}
+
+.fc .fc-button-primary {
+    background-color: var(--sidebar-oscuro);
+    border-color: var(--sidebar-oscuro);
+    font-weight: 600;
+    border-radius: 8px;
+}
+
+.fc .fc-button-primary:hover,
+.fc .fc-button-primary:not(:disabled).fc-button-active {
+    background-color: var(--btn-turquesa);
+    border-color: var(--btn-turquesa);
+    color: #1A202C;
+}
+
+.fc .fc-col-header-cell {
+    background-color: var(--sidebar-oscuro);
+    padding: 8px 0;
+}
+
+.fc .fc-col-header-cell-cushion {
+    color: #FFFFFF;
+    text-decoration: none;
+    text-transform: capitalize;
+}
+
+/* Resalta suavemente la columna de hoy en la grilla horaria */
+.fc .fc-timegrid-col.fc-day-today,
+.fc .fc-daygrid-day.fc-day-today {
+    background-color: rgba(56, 178, 172, 0.12) !important;
+}
+
+/* Mantiene el encabezado de hoy en turquesa vibrante con texto oscuro bien legible */
+.fc .fc-col-header-cell.fc-day-today {
+    background-color: var(--btn-turquesa) !important;
+}
+
+.fc .fc-col-header-cell.fc-day-today .fc-col-header-cell-cushion {
+    color: #1A202C !important;
+    font-weight: 800;
+}
+
+.fc-event {
+    border: none;
+    border-radius: 6px;
+    padding: 2px 5px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+/* Quitamos el subrayado de Bootstrap sin pisar los colores del encabezado */
+#calendar a {
+    text-decoration: none !important;
+}
+
+.fc .fc-col-header-cell-cushion {
+    color: #FFFFFF !important;
+    text-transform: capitalize;
+}
+
+.fc .fc-col-header-cell.fc-day-today .fc-col-header-cell-cushion {
+    color: #1A202C !important;
+    font-weight: 800;
+}
+
+.fc .fc-daygrid-day-number {
+    color: var(--sidebar-oscuro) !important;
+    font-weight: 700;
+    padding: 6px 8px;
+}
+
+.fc .fc-list-event-title a {
+    color: var(--sidebar-oscuro) !important;
+    font-weight: 600;
+}
